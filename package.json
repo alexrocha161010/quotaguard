@@ -1,7 +1,6 @@
 {
   "name": "quotaguard",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.1.1",
   "type": "module",
   "scripts": {
     "build": "node app/build.mjs",
@@ -18,5 +17,17 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/alexrocha161010/quotaguard.git"
-  }
+  },
+  "bin": {
+    "quotaguard": "install.mjs"
+  },
+  "files": [
+    "plugin.json",
+    "install.mjs",
+    "README.md",
+    "assets",
+    "dist",
+    "server",
+    "sidecars"
+  ]
 }

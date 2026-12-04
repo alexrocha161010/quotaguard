@@ -13,37 +13,25 @@ nada do texto das conversas é guardado ou enviado para fora.
 
 ## Instalar
 
-Requisitos: Antigravity e [Node.js](https://nodejs.org) 22.13 ou mais novo.
+Requisitos: Antigravity e [Node.js](https://nodejs.org) 22.13 ou mais novo. Funciona em macOS, Windows e Linux.
 
 ```bash
-git clone https://github.com/alexrocha161010/quotaguard.git ~/quotaguard
-node ~/quotaguard/install.mjs
+npx github:alexrocha161010/quotaguard
 ```
 
 Depois, no Antigravity: **Plugins → QuotaGuard** (ative se estiver desligado) e abra o painel **QuotaGuard** na barra lateral.
 
-Windows (PowerShell):
-
-```powershell
-git clone https://github.com/alexrocha161010/quotaguard.git $HOME\quotaguard
-node $HOME\quotaguard\install.mjs
-```
-
 ## Atualizar
 
-```bash
-cd ~/quotaguard && git pull
-```
-
-O código novo é recarregado sozinho; não precisa reiniciar o Antigravity.
+Rode o mesmo comando de novo. O código novo é recarregado sozinho; não precisa reiniciar o Antigravity.
 
 ## Remover
 
 ```bash
-node ~/quotaguard/install.mjs --remove
+npx github:alexrocha161010/quotaguard --remove
 ```
 
-Não use o botão **Remove** do Antigravity: o plugin é um atalho para a pasta clonada.
+Não use o botão **Remove** do Antigravity: ele não limpa a instalação.
 Seus dados ficam em `~/.gemini/antigravity/plugin_data/quotaguard` (apague a pasta se quiser zerar).
 
 ## Limitações
@@ -55,6 +43,8 @@ Seus dados ficam em `~/.gemini/antigravity/plugin_data/quotaguard` (apague a pas
 ## Desenvolvimento
 
 ```bash
+git clone https://github.com/alexrocha161010/quotaguard.git && cd quotaguard
 npm install
-npm run build   # gera dist/painel.html
+npm run build        # gera dist/painel.html
+node install.mjs     # liga esta pasta no Antigravity (edições valem na hora)
 ```
