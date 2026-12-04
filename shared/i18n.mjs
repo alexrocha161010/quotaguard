@@ -55,7 +55,7 @@ const en = {
   alert_cache: 'Only {share} of context came from cache. Short conversations and switching models midway break the cache.',
   // atualização
   updateAvailable: 'New version {v} available', updateBtn: 'Update', updating: 'Updating…',
-  updated: 'Updated to {v}. Close and reopen this panel to load it.', updateFailed: 'Update failed: {e}',
+  updated: 'Updated to {v}. Close and reopen this panel to load it.', reopenPanel: 'Version {v} is installed. Close and reopen this panel to see it (if it stays the same, restart Antigravity).', updateFailed: 'Update failed: {e}',
   checkUpdates: 'check for updates', checking: 'checking…', upToDate: 'You are on the latest version ({v}).',
   updateOffline: 'Could not reach GitHub to check for updates.',
   // avisos na conversa (hook) — markdown
@@ -119,7 +119,7 @@ const pt = {
   alert_retrabalho: 'Retrabalho: o mesmo arquivo foi editado {n}x nessa conversa.',
   alert_cache: 'Só {share} do contexto veio de cache. Conversas curtas e trocas de modelo no meio derrubam o cache.',
   updateAvailable: 'Nova versão {v} disponível', updateBtn: 'Atualizar', updating: 'Atualizando…',
-  updated: 'Atualizado para {v}. Feche e abra o painel de novo para carregar.', updateFailed: 'Falha ao atualizar: {e}',
+  updated: 'Atualizado para {v}. Feche e abra o painel de novo para carregar.', reopenPanel: 'A versão {v} já está instalada. Feche e abra o painel de novo para ver (se continuar igual, reinicie o Antigravity).', updateFailed: 'Falha ao atualizar: {e}',
   checkUpdates: 'procurar atualização', checking: 'procurando…', upToDate: 'Você está na versão mais nova ({v}).',
   updateOffline: 'Não consegui falar com o GitHub para procurar atualização.',
   hook_ctx300: '🔴 **QuotaGuard** · Esta conversa já envia **{ctx} tokens de contexto a cada chamada** ({calls} chamadas até agora). Cada nova mensagem aqui custa caro. Se puder, peça um resumo e continue numa **conversa nova**.',

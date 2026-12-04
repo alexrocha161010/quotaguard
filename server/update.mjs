@@ -1,5 +1,5 @@
 // QuotaGuard — atualização pelo painel.
-// Checa: lê só a lista pública de versões (tags) do GitHub (no máximo a cada 6 h; nada da máquina é enviado).
+// Checa: lê só a lista pública de versões (tags) do GitHub (no máximo a cada 1 h; nada da máquina é enviado).
 // Aplica (só quando o usuário clica): baixa o pacote da versão, roda o install.mjs dele e
 // o código novo é recarregado sozinho. Clone git (modo dev) → git pull --ff-only.
 import { execFile } from 'node:child_process';
@@ -10,7 +10,7 @@ export const REPO = 'alexrocha161010/quotaguard';
 const RAW = `https://raw.githubusercontent.com/${REPO}/main/plugin.json`;
 const TAGS = `https://api.github.com/repos/${REPO}/tags?per_page=100`;
 const TARBALL = (v) => `https://codeload.github.com/${REPO}/tar.gz/refs/tags/v${v}`;
-const EVERY = 6 * 36e5;
+const EVERY = 36e5;
 
 const run = (cmd, args, opts = {}) => new Promise((res, rej) =>
   execFile(cmd, args, { timeout: 120_000, windowsHide: true, ...opts }, (e, out, err) => (e ? rej(new Error((err || e.message).toString().trim().slice(0, 300))) : res(out))));

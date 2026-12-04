@@ -1,7 +1,7 @@
 {
   "name": "quotaguard",
   "displayName": "QuotaGuard",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "description": "See where your Antigravity tokens go: by model, task and project, waste alerts and account quota.",
   "author": {
     "name": "Wcode"

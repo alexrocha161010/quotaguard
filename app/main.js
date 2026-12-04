@@ -22,7 +22,8 @@ let state = { periodo: 'semana', data: null, loading: false, expand: {}, upd: nu
 const LIST0 = { open: false, pagina: 1, tamanho: 20, categoria: '', modelo: '', projeto: '', peso: '', ordem: 'tokens', busca: '' };
 let list = { ...LIST0, data: null, loading: false };
 const EYE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>';
-const app = new App({ name: 'QuotaGuard', version: '0.3.5' }, {});
+const PANEL_V = '0.3.6'; // versão embutida neste HTML (comparada com a instalada)
+const app = new App({ name: 'QuotaGuard', version: PANEL_V }, {});
 
 function theme(ctx) {
   if (ctx?.theme) applyDocumentTheme(ctx.theme);
@@ -30,7 +31,19 @@ function theme(ctx) {
 }
 
 app.ontoolinput = ({ arguments: a }) => { if (a?.periodo) state.periodo = a.periodo; render(); };
-app.ontoolresult = (res) => { if (res?.structuredContent) { state.data = res.structuredContent; state.periodo = state.data.periodo; } render(); };
+app.ontoolresult = (res) => { if (res?.structuredContent) { state.data = res.structuredContent; state.periodo = state.data.periodo; } render(); autoCheck(); };
+
+// Ao abrir o painel: se a última checagem de versão tem mais de 30 min, checa sozinho (sem precisar clicar).
+let autoChecked = false;
+async function autoCheck() {
+  const u = state.data?.update;
+  if (autoChecked || !u || u.dev) return;
+  autoChecked = true;
+  const age = u.checkedAt ? Date.now() - Date.parse(u.checkedAt) : Infinity;
+  if (age < 30 * 60e3) return;
+  await direct('atualizar', { acao: 'checar', periodo: state.periodo });
+  render();
+}
 app.onhostcontextchanged = theme;
 
 async function call(name, args, { silent = false } = {}) {
@@ -143,9 +156,11 @@ function quotaSection(q) {
   </section>`;
 }
 
+const semGt = (a, b) => { const p = (v) => String(v).split('.').map(Number); const [x, y] = [p(a), p(b)]; for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 function updateBar(d) {
   const u = d.update;
   if (state.upd?.done) return `<div class="upd ok">${esc(T('updated', { v: state.upd.done }))}</div>`;
+  if (u?.current && semGt(u.current, PANEL_V)) return `<div class="upd ok">${esc(T('reopenPanel', { v: u.current }))}</div>`;
   if (state.upd?.error) return `<div class="upd err">${esc(T('updateFailed', { e: state.upd.error }))}</div>`;
   if (!u?.available) return '';
   return `<div class="upd"><span>⬆ ${esc(T('updateAvailable', { v: u.latest }))} <span class="muted sm">(v${esc(u.current)})</span></span>
