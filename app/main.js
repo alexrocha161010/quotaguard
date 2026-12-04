@@ -22,7 +22,7 @@ let state = { periodo: 'semana', data: null, loading: false, expand: {}, upd: nu
 const LIST0 = { open: false, pagina: 1, tamanho: 20, categoria: '', modelo: '', projeto: '', peso: '', ordem: 'tokens', busca: '' };
 let list = { ...LIST0, data: null, loading: false };
 const EYE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>';
-const PANEL_V = '0.3.6'; // versão embutida neste HTML (comparada com a instalada)
+const PANEL_V = '0.3.7'; // versão embutida neste HTML (comparada com a instalada)
 const app = new App({ name: 'QuotaGuard', version: PANEL_V }, {});
 
 function theme(ctx) {

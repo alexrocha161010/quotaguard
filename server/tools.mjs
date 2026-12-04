@@ -15,7 +15,10 @@ export async function createHandler({ DATA, engineUrl, version }) {
   const upd = await fresh(join(ROOT, 'server', 'update.mjs'));
   const langOf = () => resolveLang(DATA, engine.state.lang || 'auto');
   const engine = new Engine(DATA);
-  const APP_URI = 'ui://quotaguard/painel.html';
+  // URI muda a cada build do painel: o Antigravity guarda o HTML por URI e não buscava o novo após atualizar.
+  const appPath = () => process.env.QUOTAGUARD_APP_HTML || join(ROOT, 'dist', 'painel.html');
+  const appUri = () => { let m = 0; try { m = Math.round(statSync(appPath()).mtimeMs); } catch {} return `ui://quotaguard/painel-${m.toString(36)}.html`; };
+  const APP_URI = appUri();
   const PERIODOS = ['hoje', 'semana', '7d', '30d', 'mes', 'tudo'];
 
   try { engine.scan(); } catch {}
@@ -127,17 +130,22 @@ export async function createHandler({ DATA, engineUrl, version }) {
   }
 
   function appHtml() {
-    const p = process.env.QUOTAGUARD_APP_HTML || join(ROOT, 'dist', 'painel.html');
+    const p = appPath();
     return existsSync(p) ? readFileSync(p, 'utf-8') : '<!doctype html><p>panel not built (run npm run build)</p>';
   }
 
   async function handle(msg) {
     const { method, params = {} } = msg;
+    // Painel novo no disco (atualização): avisa o host para reler ferramentas/recursos.
+    if (globalThis.__qgUri && globalThis.__qgUri !== APP_URI) {
+      for (const m of ['notifications/tools/list_changed', 'notifications/resources/list_changed']) process.stdout.write(JSON.stringify({ jsonrpc: '2.0', method: m }) + '\n');
+    }
+    globalThis.__qgUri = APP_URI;
     switch (method) {
       case 'initialize':
         return {
           protocolVersion: params.protocolVersion || '2025-06-18',
-          capabilities: { tools: { listChanged: false }, resources: { listChanged: false }, extensions: { 'io.modelcontextprotocol/ui': {} } },
+          capabilities: { tools: { listChanged: true }, resources: { listChanged: true }, extensions: { 'io.modelcontextprotocol/ui': {} } },
           serverInfo: { name: 'quotaguard', title: 'QuotaGuard', version },
           instructions: 'QuotaGuard measures Antigravity token usage on this machine. Call `resumo` when the user asks about spending, quota, tokens or waste.',
         };
@@ -148,8 +156,8 @@ export async function createHandler({ DATA, engineUrl, version }) {
         return { resources: [{ uri: APP_URI, name: 'Painel QuotaGuard', mimeType: 'text/html;profile=mcp-app' }] };
       case 'resources/templates/list': return { resourceTemplates: [] };
       case 'resources/read':
-        if (params.uri !== APP_URI) throw Object.assign(new Error('recurso não encontrado'), { code: -32002 });
-        return { contents: [{ uri: APP_URI, mimeType: 'text/html;profile=mcp-app', text: appHtml(), _meta: { ui: { prefersBorder: false } } }] };
+        if (!/^ui:\/\/quotaguard\/painel(-[a-z0-9]+)?\.html$/.test(String(params.uri))) throw Object.assign(new Error('recurso não encontrado'), { code: -32002 });
+        return { contents: [{ uri: params.uri, mimeType: 'text/html;profile=mcp-app', text: appHtml(), _meta: { ui: { prefersBorder: false } } }] };
       case 'prompts/list': return { prompts: [] };
       default:
         throw Object.assign(new Error(`método não suportado: ${method}`), { code: -32601 });
