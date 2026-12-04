@@ -19,11 +19,13 @@ It runs only on the user's machine, sends nothing out, and stores only numbers (
      (installer messages are in Portuguese for now).
 3. **Check** that the link `~/.gemini/config/plugins/quotaguard` exists
    (Windows: `%USERPROFILE%\.gemini\config\plugins\quotaguard`).
-4. **Guide the user** to finish in Antigravity:
-   - open **Plugins** in the sidebar;
-   - enable **QuotaGuard** if it is off;
-   - click **QuotaGuard** in the sidebar to open the dashboard.
-   - The first quota reading shows up within 2 minutes.
+4. **Activation is automatic**: Antigravity loads every plugin in that folder and it starts **enabled**.
+   There is no command or setting you can change to enable it; don't edit Antigravity's config files.
+   Tell the user, in one short message:
+   - open **Plugins** in the sidebar and check that **QuotaGuard** is listed (if it shows a switch that is off, turn it on);
+   - if it is **not listed**, fully quit Antigravity (Cmd+Q / close all windows) and open it again;
+   - then click **QuotaGuard** in the sidebar to open the dashboard. The first quota reading shows up within 2 minutes.
+5. If the installer says it is already installed from a git clone (development mode), stop: nothing to do.
 
 ## Update
 

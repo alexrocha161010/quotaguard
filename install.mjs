@@ -81,6 +81,14 @@ if (pointsHere()) {
 } else {
   if (existsSync(TARGET) || isLink(TARGET)) {
     if (!isLink(TARGET)) fail(`já existe uma pasta em ${TARGET}. Apague-a e rode de novo.`);
+    // Já ligado a um clone git (máquina de desenvolvimento): não troca pela cópia do npx.
+    if (!DEV && !process.argv.includes('--force')) {
+      let cur = ''; try { cur = realpathSync(TARGET); } catch {}
+      if (cur && existsSync(join(cur, '.git'))) {
+        say(`já instalado a partir do clone git ${cur} (modo desenvolvimento). Nada mudou. Para atualizar: cd ${cur} && git pull`);
+        process.exit(0);
+      }
+    }
     say(`trocando instalação anterior (${readlinkSync(TARGET)})`);
     rmSync(TARGET, { force: true });
   }
