@@ -1,5 +1,5 @@
 // QuotaGuard — atualização pelo painel.
-// Checa: lê só plugin.json público do GitHub (no máximo a cada 6 h; nada da máquina é enviado).
+// Checa: lê só a lista pública de versões (tags) do GitHub (no máximo a cada 6 h; nada da máquina é enviado).
 // Aplica (só quando o usuário clica): baixa o pacote da versão, roda o install.mjs dele e
 // o código novo é recarregado sozinho. Clone git (modo dev) → git pull --ff-only.
 import { execFile } from 'node:child_process';
@@ -8,6 +8,7 @@ import { basename, dirname, join } from 'node:path';
 
 export const REPO = 'alexrocha161010/quotaguard';
 const RAW = `https://raw.githubusercontent.com/${REPO}/main/plugin.json`;
+const TAGS = `https://api.github.com/repos/${REPO}/tags?per_page=100`;
 const TARBALL = (v) => `https://codeload.github.com/${REPO}/tar.gz/refs/tags/v${v}`;
 const EVERY = 6 * 36e5;
 
@@ -28,14 +29,26 @@ export function localVersion(root) {
 const cacheFile = (dataDir) => join(dataDir, 'update.json');
 function readCache(dataDir) { try { return JSON.parse(readFileSync(cacheFile(dataDir), 'utf-8')); } catch { return {}; } }
 
+// Maior tag vX.Y.Z do repositório (API pública, sem cache de CDN). Plano B: plugin.json do main.
+async function latestTag() {
+  const r = await fetch(TAGS, { signal: AbortSignal.timeout(6000), headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'quotaguard-update-check' } });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const tags = (await r.json()).map((x) => String(x.name || '')).filter((n) => /^v\d+\.\d+\.\d+$/.test(n));
+  if (!tags.length) throw new Error('no tags');
+  return tags.reduce((a, b) => (semverGt(b, a) ? b : a)).slice(1);
+}
+async function latestRaw() {
+  const r = await fetch(RAW, { signal: AbortSignal.timeout(6000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return (await r.json()).version;
+}
+
 let inflight = null;
 export async function checkNow(dataDir) {
   if (inflight) return inflight;
   inflight = (async () => {
     try {
-      const r = await fetch(RAW, { signal: AbortSignal.timeout(6000), headers: { 'Cache-Control': 'no-cache' } });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const latest = (await r.json()).version;
+      const latest = await latestTag().catch(() => latestRaw());
       const c = { t: Date.now(), latest, ok: true };
       writeFileSync(cacheFile(dataDir), JSON.stringify(c));
       return c;
@@ -69,6 +82,7 @@ export async function apply(dataDir, root) {
   } else {
     const c = await checkNow(dataDir);
     if (!c.latest) throw new Error(c.error || 'no version found');
+    if (!semverGt(c.latest, before)) return { before, after: before, restart: false, upToDate: true };
     const work = join(dataDir, 'update');
     rmSync(work, { recursive: true, force: true });
     mkdirSync(work, { recursive: true });

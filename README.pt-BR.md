@@ -48,7 +48,7 @@ Seus dados ficam em `~/.gemini/antigravity/plugin_data/quotaguard` (apague a pas
 
 ## Internet
 
-O plugin só acessa a internet para procurar atualização: lê o `plugin.json` público deste repositório no máximo a cada 6 horas
+O plugin só acessa a internet para procurar atualização: lê a lista pública de versões (tags) deste repositório no máximo a cada 6 horas
 e baixa a versão nova só quando você clica em **Atualizar**. Nada da sua máquina é enviado.
 
 ## Limitações

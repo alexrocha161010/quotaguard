@@ -47,7 +47,7 @@ Your data stays in `~/.gemini/antigravity/plugin_data/quotaguard` (delete that f
 
 ## Network
 
-The plugin only goes online to check for updates: it reads this repository's public `plugin.json` at most every 6 hours,
+The plugin only goes online to check for updates: it reads this repository's public version list (tags) at most every 6 hours,
 and downloads the new version only when you click **Update**. Nothing from your machine is sent.
 
 ## Limitations
