@@ -3,7 +3,7 @@
 // Aplica (só quando o usuário clica): baixa o pacote da versão, roda o install.mjs dele e
 // o código novo é recarregado sozinho. Clone git (modo dev) → git pull --ff-only.
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const REPO = 'alexrocha161010/quotaguard';
@@ -75,7 +75,6 @@ export function status(dataDir, root) {
 
 export async function apply(dataDir, root) {
   const before = localVersion(root);
-  const loaderBefore = mtime(join(root, 'server', 'index.mjs'));
   if (existsSync(join(root, '.git'))) {
     await run('git', ['-C', root, 'pull', '--ff-only']);
     await run(process.execPath, [join(root, 'install.mjs'), '--link']);
@@ -101,10 +100,8 @@ export async function apply(dataDir, root) {
     }
   }
   const after = localVersion(root);
-  // O carregador (index.mjs) não se recarrega sozinho: se ele mudou, reinicia o servidor
-  // depois de responder; o Antigravity sobe de novo na próxima chamada.
-  const restart = mtime(join(root, 'server', 'index.mjs')) !== loaderBefore;
-  return { before, after, restart };
+  // Nada é reiniciado: tools/engine/i18n/update recarregam sozinhos e o painel novo vem ao reabrir.
+  // (Sair do processo derrubava o servidor e o Antigravity não religava: a entrada sumia da barra.)
+  return { before, after, restart: false };
 }
 
-function mtime(f) { try { return statSync(f).mtimeMs; } catch { return 0; } }

@@ -107,7 +107,6 @@ export async function createHandler({ DATA, engineUrl, version }) {
     if (name === 'atualizar') {
       if (args.acao === 'aplicar') {
         const res = await upd.apply(DATA, ROOT);
-        if (res.restart) setTimeout(() => process.exit(0), 1500);
         const r = await full(periodo);
         r.updateResult = res;
         return { content: [{ type: 'text', text: 'ok' }], structuredContent: r };

@@ -7,7 +7,7 @@
 //   configurar  → só o painel chama (histórico anterior, idioma)
 //   atualizar   → só o painel chama (checar/aplicar versão nova)
 process.removeAllListeners('warning'); // silencia o aviso experimental do node:sqlite
-import { readFileSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -37,7 +37,10 @@ async function getHandler() {
   }
   return current;
 }
-setInterval(() => { getHandler().then((h) => h.engine.scan()).catch(() => {}); }, 60_000).unref();
+// Sinal de vida: o sidecar religa este servidor se ele parar de responder (ver sidecars/quota/tick.mjs).
+const beat = () => { try { mkdirSync(DATA, { recursive: true }); writeFileSync(join(DATA, 'mcp_heartbeat'), String(Date.now())); } catch {} };
+beat();
+setInterval(() => { beat(); getHandler().then((h) => h.engine.scan()).catch(() => {}); }, 60_000).unref();
 getHandler().then((h) => h.engine.scan()).catch(() => {});
 
 const send = (o) => process.stdout.write(JSON.stringify(o) + '\n');

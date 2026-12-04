@@ -11,7 +11,7 @@
 // Antigravity (read-only) that the plugin is loaded and enabled. It never forces a reload:
 // Antigravity picks the folder up by itself, and forcing it dropped the sidebar icon.
 import {
-  cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync,
+  existsSync, lstatSync, statSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -81,20 +81,34 @@ const NODE = (() => {
   return exe;
 })();
 
+const writeIfChanged = (f, txt) => { try { if (readFileSync(f, 'utf-8') === txt) return; } catch {} writeFileSync(`${f}.qg-tmp`, txt); renameSync(`${f}.qg-tmp`, f); };
 function writeConfigs(dir) {
-  writeFileSync(join(dir, 'mcp_config.json'), JSON.stringify({
+  writeIfChanged(join(dir, 'mcp_config.json'), JSON.stringify({
     mcpServers: { guard: { command: NODE, args: ['${PLUGIN_ROOT}/server/index.mjs', '--data=${PLUGIN_DATA}'], env: { NODE_NO_WARNINGS: '1' } } },
   }, null, 2) + '\n');
-  writeFileSync(join(dir, 'hooks.json'), JSON.stringify({
+  writeIfChanged(join(dir, 'hooks.json'), JSON.stringify({
     'quotaguard-alertas': { PreInvocation: [{ type: 'command', command: `"${NODE}" ./server/hook.mjs`, timeout: 5 }] },
   }, null, 2) + '\n');
 }
 
+// Copies only files that changed: untouched files keep their timestamps, so Antigravity
+// and the running plugin don't reload things for nothing.
 function copyFiles(dest) {
-  for (const item of FILES) {
-    const from = join(ROOT, item);
-    if (existsSync(from)) cpSync(from, join(dest, item), { recursive: true, force: true, filter: (f) => !/node_modules|\.git([\\/]|$)/.test(f.slice(ROOT.length)) });
-  }
+  const walk = (rel) => {
+    const from = join(ROOT, rel);
+    if (/node_modules|(^|[\\/])\.git([\\/]|$)/.test(rel) || !existsSync(from)) return;
+    if (statSync(from).isDirectory()) { mkdirSync(join(dest, rel), { recursive: true }); for (const f of readdirSync(from)) walk(join(rel, f)); return; }
+    const to = join(dest, rel);
+    const data = readFileSync(from);
+    try { if (readFileSync(to).equals(data)) return; } catch {}
+    // write whole files at once (tmp + rename): Antigravity never sees a half-written file
+    const tmp = `${to}.qg-tmp`;
+    writeFileSync(tmp, data);
+    renameSync(tmp, to);
+  };
+  // plugin.json last: it is what makes Antigravity reload the plugin
+  for (const item of FILES.filter((f) => f !== 'plugin.json')) walk(item);
+  walk('plugin.json');
 }
 
 // ---- Antigravity (only when run from one of its terminals; nothing is scraped) ----
@@ -156,8 +170,8 @@ if (args.includes('--link')) {
 if (existsSync(TARGET) && !isLink(TARGET)) {
   if (!isOurs(TARGET)) fail(M.notOurs(TARGET));
   // update in place: the folder never disappears, so Antigravity keeps it loaded
-  copyFiles(TARGET);
   writeConfigs(TARGET);
+  copyFiles(TARGET);
   say(M.updated(VERSION));
 } else {
   // new install (or migrating from an old link): build next to it, then swap in one step

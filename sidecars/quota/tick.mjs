@@ -17,6 +17,7 @@ function modelsFrom(desc = '') {
 }
 
 export async function tick({ rpc, DATA, log }) {
+  try { await healMcp({ rpc, DATA, log }); } catch (e) { log(`religar: ${e?.message || e}`); }
   try { await planTick({ rpc, DATA, log }); } catch (e) { log(`plano: ${e?.message || e}`); }
   const r = await rpc('RetrieveUserQuotaSummary');
   if (r.status !== 200) { log(`RetrieveUserQuotaSummary HTTP ${r.status}`); return; }
@@ -112,3 +113,18 @@ export function osNotify(title, msg, log = () => {}) {
   }
 }
 
+
+// Autocorreção: se o servidor do painel (quotaguard_guard) parou de dar sinal de vida,
+// pede ao Antigravity para religá-lo (no máximo 1x a cada 30 min).
+export async function healMcp({ rpc, DATA, log }) {
+  let beat = 0;
+  try { beat = Number(readFileSync(join(DATA, 'mcp_heartbeat'), 'utf-8')) || 0; } catch {}
+  if (Date.now() - beat < 5 * 60_000) return;
+  const f = join(DATA, 'mcp_heal.json');
+  let last = 0;
+  try { last = JSON.parse(readFileSync(f, 'utf-8')).t || 0; } catch {}
+  if (Date.now() - last < 30 * 60_000) return;
+  writeFileSync(f, JSON.stringify({ t: Date.now() }));
+  const r = await rpc('RefreshMcpServers', { serverName: 'quotaguard_guard' });
+  log(`servidor do painel sem sinal de vida; pedido para religar: HTTP ${r.status}`);
+}
