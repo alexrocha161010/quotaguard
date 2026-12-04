@@ -102,6 +102,9 @@ function copyFiles(dest) {
     const data = readFileSync(from);
     try { if (readFileSync(to).equals(data)) return; } catch {}
     // write whole files at once (tmp + rename): Antigravity never sees a half-written file
+    // plugin.json: rewritten in place (same file, one write). Replacing it with another file
+    // (rename/copy) makes Antigravity drop the plugin from its list until it restarts.
+    if (rel === 'plugin.json') { writeFileSync(to, data); return; }
     const tmp = `${to}.qg-tmp`;
     writeFileSync(tmp, data);
     renameSync(tmp, to);
