@@ -21,7 +21,7 @@ let state = { periodo: 'semana', data: null, loading: false, expand: {}, upd: nu
 // lista completa de conversas (paginada no servidor)
 const LIST0 = { open: false, pagina: 1, tamanho: 20, categoria: '', modelo: '', projeto: '', peso: '', ordem: 'tokens', busca: '' };
 let list = { ...LIST0, data: null, loading: false };
-const app = new App({ name: 'QuotaGuard', version: '0.2.2' }, {});
+const app = new App({ name: 'QuotaGuard', version: '0.3.0' }, {});
 
 function theme(ctx) {
   if (ctx?.theme) applyDocumentTheme(ctx.theme);

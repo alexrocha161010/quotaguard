@@ -1,19 +1,75 @@
 #!/usr/bin/env node
-// QuotaGuard — instalador (macOS, Windows, Linux).
-// Uso: npx github:alexrocha161010/quotaguard           → instala ou atualiza
-//      npx github:alexrocha161010/quotaguard --remove  → remove (seus dados ficam)
-//      node install.mjs                                 → instala a partir de um clone (dev)
-// Vindo do npx (pasta temporária), copia o plugin para ~/.quotaguard/app; vindo de um
-// clone git, usa a própria pasta. Gera mcp_config.json e hooks.json com o caminho do
-// Node e cria o atalho em ~/.gemini/config/plugins/quotaguard.
-import { cpSync, existsSync, lstatSync, readFileSync, mkdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+// QuotaGuard — installer (macOS, Windows, Linux).
+//   npx github:alexrocha161010/quotaguard            → install or update
+//   npx github:alexrocha161010/quotaguard --remove   → uninstall (your data stays)
+//   node install.mjs --link                          → dev: link this git clone instead of copying
+//
+// Copies the plugin into a real folder, ~/.gemini/config/plugins/quotaguard (the layout
+// Antigravity documents: it discovers the folder by itself, no restart). Updates overwrite
+// files in place, so the folder never disappears and the plugin keeps its on/off state.
+// When run from an Antigravity terminal (an AI agent installing it), it also asks Antigravity
+// to reload the plugin's server and checks that the plugin is loaded and enabled.
+import {
+  cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-// Prefere o caminho estável do PATH (ex.: /opt/homebrew/bin/node) ao da versão (Cellar/…),
-// que some quando o Node é atualizado.
+const CONFIG = process.env.ANTIGRAVITY_CONFIG_DIR || join(homedir(), '.gemini', 'config');
+const PLUGINS = join(CONFIG, 'plugins');
+const TARGET = join(PLUGINS, 'quotaguard');
+const OLD_APP = join(homedir(), '.quotaguard'); // 0.1.x–0.2.x kept a copy here
+const FILES = ['plugin.json', 'package.json', 'README.md', 'README.pt-BR.md', 'AGENTS.md', 'install.mjs', 'assets', 'dist', 'server', 'shared', 'sidecars'];
+const args = process.argv.slice(2);
+
+// ---- language (same rules as the plugin) ----
+let L = 'en';
+try { L = (await import(new URL('./shared/lang.mjs', import.meta.url))).resolveLang(null); } catch {}
+const M = {
+  en: {
+    node: (v) => `needs Node 22.13 or newer (you have ${v}). Get it at https://nodejs.org`,
+    notInstalled: 'was not installed.',
+    removed: 'removed. Your data stays in ~/.gemini/antigravity/plugin_data/quotaguard.',
+    notOurs: (p) => `${p} exists and was not created by this installer; remove it manually.`,
+    installed: (v, p) => `version ${v} installed in ${p}`,
+    updated: (v) => `updated to version ${v}.`,
+    linked: (v, p) => `version ${v} linked from ${p} (dev mode).`,
+    checking: 'checking Antigravity…',
+    ok: 'Antigravity loaded QuotaGuard and it is ENABLED. Open the QuotaGuard panel in the sidebar.',
+    disabled: 'Antigravity loaded QuotaGuard but it is turned OFF: open Plugins → QuotaGuard and turn it on.',
+    notSeen: 'Antigravity has not listed QuotaGuard yet. Open Plugins; if it is not there in a few seconds, quit Antigravity completely and open it again.',
+    manual: 'Done. In Antigravity: open Plugins and check QuotaGuard is listed and on, then open the QuotaGuard panel in the sidebar.',
+    remove: 'To uninstall: npx github:alexrocha161010/quotaguard --remove (or the Remove button in Antigravity).',
+  },
+  pt: {
+    node: (v) => `precisa do Node 22.13 ou mais novo (você tem ${v}). Baixe em https://nodejs.org`,
+    notInstalled: 'não estava instalado.',
+    removed: 'removido. Seus dados continuam em ~/.gemini/antigravity/plugin_data/quotaguard.',
+    notOurs: (p) => `${p} existe e não foi criado por este instalador; remova manualmente.`,
+    installed: (v, p) => `versão ${v} instalada em ${p}`,
+    updated: (v) => `atualizado para a versão ${v}.`,
+    linked: (v, p) => `versão ${v} ligada a partir de ${p} (modo dev).`,
+    checking: 'conferindo no Antigravity…',
+    ok: 'O Antigravity carregou o QuotaGuard e ele está ATIVO. Abra o painel QuotaGuard na barra lateral.',
+    disabled: 'O Antigravity carregou o QuotaGuard, mas ele está DESLIGADO: abra Plugins → QuotaGuard e ligue.',
+    notSeen: 'O Antigravity ainda não listou o QuotaGuard. Abra Plugins; se não aparecer em alguns segundos, feche o Antigravity por completo e abra de novo.',
+    manual: 'Pronto. No Antigravity: abra Plugins, confira se o QuotaGuard está na lista e ligado, e abra o painel QuotaGuard na barra lateral.',
+    remove: 'Para remover: npx github:alexrocha161010/quotaguard --remove (ou o botão Remove do Antigravity).',
+  },
+}[L] || {};
+const say = (m) => console.log(`QuotaGuard · ${m}`);
+const fail = (m) => { console.error(`QuotaGuard · ERROR: ${m}`); process.exit(1); };
+
+const [maj, min] = process.versions.node.split('.').map(Number);
+if (maj < 22 || (maj === 22 && min < 13)) fail(M.node(process.versions.node));
+
+const VERSION = (() => { try { return JSON.parse(readFileSync(join(ROOT, 'plugin.json'), 'utf-8')).version; } catch { return '?'; } })();
+const isLink = (p) => { try { return lstatSync(p).isSymbolicLink(); } catch { return false; } };
+const isOurs = (p) => { try { return JSON.parse(readFileSync(join(p, 'plugin.json'), 'utf-8')).name === 'quotaguard'; } catch { return false; } };
+
+// Stable path of node (e.g. /opt/homebrew/bin/node instead of Cellar/<version>/…).
 const NODE = (() => {
   const exe = process.execPath;
   for (const d of (process.env.PATH || '').split(delimiter)) {
@@ -22,78 +78,100 @@ const NODE = (() => {
   }
   return exe;
 })();
-const PLUGINS = join(process.env.ANTIGRAVITY_CONFIG_DIR || join(homedir(), '.gemini', 'config'), 'plugins');
-const TARGET = join(PLUGINS, 'quotaguard');
-const say = (m) => console.log(`QuotaGuard · ${m}`);
-const fail = (m) => { console.error(`QuotaGuard · ERRO: ${m}`); process.exit(1); };
 
-const [maj, min] = process.versions.node.split('.').map(Number);
-if (maj < 22 || (maj === 22 && min < 13)) fail(`precisa do Node 22.13 ou mais novo (você tem ${process.versions.node}). Baixe em https://nodejs.org`);
+function writeConfigs(dir) {
+  writeFileSync(join(dir, 'mcp_config.json'), JSON.stringify({
+    mcpServers: { guard: { command: NODE, args: ['${PLUGIN_ROOT}/server/index.mjs', '--data=${PLUGIN_DATA}'], env: { NODE_NO_WARNINGS: '1' } } },
+  }, null, 2) + '\n');
+  writeFileSync(join(dir, 'hooks.json'), JSON.stringify({
+    'quotaguard-alertas': { PreInvocation: [{ type: 'command', command: `"${NODE}" ./server/hook.mjs`, timeout: 5 }] },
+  }, null, 2) + '\n');
+}
 
-const VERSION = (() => { try { return JSON.parse(readFileSync(join(ROOT, 'plugin.json'), 'utf-8')).version; } catch { return '?'; } })();
-const DEV = existsSync(join(ROOT, '.git'));
-const APP = DEV ? ROOT : join(process.env.QUOTAGUARD_HOME || join(homedir(), '.quotaguard'), 'app');
-const pointsHere = () => {
-  try { return realpathSync(TARGET) === realpathSync(APP); } catch { return false; }
-};
+function copyFiles(dest) {
+  for (const item of FILES) {
+    const from = join(ROOT, item);
+    if (existsSync(from)) cpSync(from, join(dest, item), { recursive: true, force: true, filter: (f) => !/node_modules|\.git([\\/]|$)/.test(f.slice(ROOT.length)) });
+  }
+}
 
-if (process.argv.includes('--remove')) {
-  if (!existsSync(TARGET) && !isLink(TARGET)) { say('não estava instalado.'); process.exit(0); }
-  if (!isLink(TARGET)) fail(`${TARGET} não é um atalho criado pelo instalador; remova manualmente.`);
-  rmSync(TARGET, { recursive: false, force: true });
-  if (!DEV && existsSync(APP)) rmSync(APP, { recursive: true, force: true });
-  say('removido. Seus dados continuam em ~/.gemini/antigravity/plugin_data/quotaguard.');
+// ---- Antigravity (only when run from one of its terminals; nothing is scraped) ----
+const LS = process.env.ANTIGRAVITY_LS_ADDRESS;
+const CSRF = process.env.ANTIGRAVITY_CSRF_TOKEN;
+async function ls(method, body = {}) {
+  const r = await fetch(`http://${LS}/exa.language_server_pb.LanguageServerService/${method}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-codeium-csrf-token': CSRF },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(5000),
+  });
+  if (!r.ok) throw new Error(`${method} HTTP ${r.status}`);
+  return r.json();
+}
+async function pluginState() {
+  const j = await ls('GetAllPlugins', {});
+  const p = (j.plugins || []).find((x) => /(^|[\\/"])quotaguard([\\/"]|$)/.test(JSON.stringify(x).slice(0, 4000)) || x.name === 'quotaguard');
+  return p ? (p.disabled ? 'disabled' : 'ok') : 'missing';
+}
+async function confirmInAntigravity() {
+  if (!LS || !CSRF) { say(M.manual); return; }
+  say(M.checking);
+  try { await ls('RefreshMcpServers', { serverName: 'quotaguard_guard' }); } catch {}
+  let st = 'missing';
+  for (let i = 0; i < 10; i++) {
+    try { st = await pluginState(); } catch { st = 'unknown'; break; }
+    if (st !== 'missing') break;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  say(st === 'ok' ? M.ok : st === 'disabled' ? M.disabled : st === 'missing' ? M.notSeen : M.manual);
+}
+
+// ---- remove ----
+if (args.includes('--remove')) {
+  if (!existsSync(TARGET) && !isLink(TARGET)) { say(M.notInstalled); process.exit(0); }
+  if (isLink(TARGET)) rmSync(TARGET, { force: true });
+  else if (isOurs(TARGET)) rmSync(TARGET, { recursive: true, force: true });
+  else fail(M.notOurs(TARGET));
+  rmSync(OLD_APP, { recursive: true, force: true });
+  say(M.removed);
   process.exit(0);
 }
 
-function isLink(p) { try { return lstatSync(p).isSymbolicLink(); } catch { return false; } }
-
-// 0) Cópia estável (o npx apaga a pasta temporária dele). Sobrescreve no lugar:
-//    o plugin em execução recarrega o código novo sozinho.
-if (!DEV) {
-  mkdirSync(APP, { recursive: true });
-  for (const item of ['plugin.json', 'package.json', 'README.md', 'README.pt-BR.md', 'AGENTS.md', 'install.mjs', 'assets', 'dist', 'server', 'shared', 'sidecars']) {
-    const from = join(ROOT, item);
-    if (existsSync(from)) cpSync(from, join(APP, item), { recursive: true, force: true, filter: (f) => !/node_modules|\.git([\\/]|$)/.test(f.slice(ROOT.length)) });
-  }
-}
-
-// 1) Configs com o caminho absoluto do Node (o Antigravity abre apps sem o PATH do terminal).
-writeFileSync(join(APP, 'mcp_config.json'), JSON.stringify({
-  mcpServers: {
-    guard: {
-      command: NODE,
-      args: ['${PLUGIN_ROOT}/server/index.mjs', '--data=${PLUGIN_DATA}'],
-      env: { NODE_NO_WARNINGS: '1' },
-    },
-  },
-}, null, 2) + '\n');
-writeFileSync(join(APP, 'hooks.json'), JSON.stringify({
-  'quotaguard-alertas': {
-    PreInvocation: [{ type: 'command', command: `"${NODE}" ./server/hook.mjs`, timeout: 5 }],
-  },
-}, null, 2) + '\n');
-
-// 2) Atalho na pasta de plugins (junction no Windows: não exige admin).
 mkdirSync(PLUGINS, { recursive: true });
-if (pointsHere()) {
-  say(`já instalado; atualizado para a versão ${VERSION}.`);
-} else {
-  if (existsSync(TARGET) || isLink(TARGET)) {
-    if (!isLink(TARGET)) fail(`já existe uma pasta em ${TARGET}. Apague-a e rode de novo.`);
-    // Já ligado a um clone git (máquina de desenvolvimento): não troca pela cópia do npx.
-    if (!DEV && !process.argv.includes('--force')) {
-      let cur = ''; try { cur = realpathSync(TARGET); } catch {}
-      if (cur && existsSync(join(cur, '.git'))) {
-        say(`já instalado a partir do clone git ${cur} (modo desenvolvimento). Nada mudou. Para atualizar: cd ${cur} && git pull`);
-        process.exit(0);
-      }
-    }
-    say(`trocando instalação anterior (${readlinkSync(TARGET)})`);
-    rmSync(TARGET, { force: true });
+
+// ---- dev: link a git clone ----
+if (args.includes('--link')) {
+  writeConfigs(ROOT);
+  const same = (() => { try { return realpathSync(TARGET) === realpathSync(ROOT); } catch { return false; } })();
+  if (!same) {
+    if (isLink(TARGET)) rmSync(TARGET, { force: true });
+    else if (existsSync(TARGET)) { if (!isOurs(TARGET)) fail(M.notOurs(TARGET)); rmSync(TARGET, { recursive: true, force: true }); }
+    symlinkSync(resolve(ROOT), TARGET, process.platform === 'win32' ? 'junction' : 'dir');
   }
-  symlinkSync(resolve(APP), TARGET, process.platform === 'win32' ? 'junction' : 'dir');
-  say(`versão ${VERSION} instalada em ${APP}`);
+  say(M.linked(VERSION, ROOT));
+  await confirmInAntigravity();
+  process.exit(0);
 }
-say('Pronto. No Antigravity: Plugins → QuotaGuard (ative se estiver desligado) e abra o painel QuotaGuard.');
-say(`Para remover, não use "Remove" no Antigravity; rode: ${DEV ? 'node install.mjs --remove' : 'npx github:alexrocha161010/quotaguard --remove'}`);
+
+// ---- install / update: real folder ----
+if (existsSync(TARGET) && !isLink(TARGET)) {
+  if (!isOurs(TARGET)) fail(M.notOurs(TARGET));
+  // update in place: the folder never disappears, so Antigravity keeps it loaded
+  copyFiles(TARGET);
+  writeConfigs(TARGET);
+  say(M.updated(VERSION));
+} else {
+  // new install (or migrating from an old link): build next to it, then swap in one step
+  const tmp = join(CONFIG, `.quotaguard-install-${process.pid}`);
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(tmp, { recursive: true });
+  copyFiles(tmp);
+  writeConfigs(tmp);
+  if (isLink(TARGET)) rmSync(TARGET, { force: true });
+  renameSync(tmp, TARGET);
+  say(M.installed(VERSION, TARGET));
+}
+// leftovers from 0.1.x–0.2.x
+if (existsSync(join(OLD_APP, 'app'))) rmSync(OLD_APP, { recursive: true, force: true });
+for (const d of readdirSync(CONFIG)) if (d.startsWith('.quotaguard-install-')) rmSync(join(CONFIG, d), { recursive: true, force: true });
+
+await confirmInAntigravity();
+say(M.remove);

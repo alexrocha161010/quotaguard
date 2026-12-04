@@ -111,3 +111,4 @@ export function osNotify(title, msg, log = () => {}) {
     execFile('notify-send', [title, msg], cb);
   }
 }
+

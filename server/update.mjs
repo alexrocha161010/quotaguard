@@ -4,7 +4,7 @@
 // o código novo é recarregado sozinho. Clone git (modo dev) → git pull --ff-only.
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 export const REPO = 'alexrocha161010/quotaguard';
 const RAW = `https://raw.githubusercontent.com/${REPO}/main/plugin.json`;
@@ -78,7 +78,7 @@ export async function apply(dataDir, root) {
   const loaderBefore = mtime(join(root, 'server', 'index.mjs'));
   if (existsSync(join(root, '.git'))) {
     await run('git', ['-C', root, 'pull', '--ff-only']);
-    await run(process.execPath, [join(root, 'install.mjs')]);
+    await run(process.execPath, [join(root, 'install.mjs'), '--link']);
   } else {
     const c = await checkNow(dataDir);
     if (!c.latest) throw new Error(c.error || 'no version found');
@@ -94,10 +94,8 @@ export async function apply(dataDir, root) {
       await run('tar', ['-xzf', tgz, '-C', work]);
       const dir = readdirSync(work).map((d) => join(work, d)).find((d) => existsSync(join(d, 'install.mjs')));
       if (!dir) throw new Error('package without install.mjs');
-      // instala no mesmo lugar onde este plugin está (…/.quotaguard/app)
-      const env = { ...process.env };
-      if (basename(root) === 'app') env.QUOTAGUARD_HOME = dirname(root);
-      await run(process.execPath, [join(dir, 'install.mjs')], { env });
+      // o instalador novo sobrescreve os arquivos na própria pasta do plugin
+      await run(process.execPath, [join(dir, 'install.mjs')]);
     } finally {
       rmSync(work, { recursive: true, force: true });
     }

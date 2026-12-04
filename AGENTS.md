@@ -14,18 +14,14 @@ It runs only on the user's machine, sends nothing out, and stores only numbers (
    - It must be **22.13 or newer**.
    - If missing or older, ask the user to install the LTS from https://nodejs.org
      (macOS with Homebrew: `brew install node`). Don't install anything without their OK.
-2. **Install:** run `npx -y github:alexrocha161010/quotaguard`.
-   - It should end with `QuotaGuard · versão X instalada em …` or `já instalado; atualizado…`
-     (installer messages are in Portuguese for now).
-3. **Check** that the link `~/.gemini/config/plugins/quotaguard` exists
-   (Windows: `%USERPROFILE%\.gemini\config\plugins\quotaguard`).
-4. **Activation is automatic**: Antigravity loads every plugin in that folder and it starts **enabled**.
-   There is no command or setting you can change to enable it; don't edit Antigravity's config files.
-   Tell the user, in one short message:
-   - open **Plugins** in the sidebar and check that **QuotaGuard** is listed (if it shows a switch that is off, turn it on);
-   - if it is **not listed**, fully quit Antigravity (Cmd+Q / close all windows) and open it again;
-   - then click **QuotaGuard** in the sidebar to open the dashboard. The first quota reading shows up within 2 minutes.
-5. If the installer says it is already installed from a git clone (development mode), stop: nothing to do.
+2. **Install:** run `npx -y github:alexrocha161010/quotaguard` **in Antigravity's terminal** (your normal command tool).
+   The installer copies the plugin into `~/.gemini/config/plugins/quotaguard`, Antigravity picks it up by itself,
+   and the installer then checks with Antigravity and prints one of:
+   - `…ENABLED / ATIVO…` → done. Tell the user to open the **QuotaGuard** panel in the sidebar.
+   - `…OFF / DESLIGADO…` → tell the user: Plugins → QuotaGuard → turn it on.
+   - `…not listed / não listou…` → tell the user to open Plugins; if it is still missing, quit Antigravity completely and reopen.
+   Don't edit Antigravity's config files and don't create links yourself: the installer handles everything.
+3. The first quota reading shows up in the panel within 2 minutes.
 
 ## Update
 
@@ -35,15 +31,15 @@ No Antigravity restart needed.
 ## Uninstall
 
 Run `npx -y github:alexrocha161010/quotaguard --remove`.
-Don't tell the user to use Antigravity's **Remove** button.
+Antigravity's **Remove** button also works.
 
 ## Common problems
 
 | Symptom | What to do |
 |---|---|
-| `precisa do Node 22.13` | Update Node (step 1) and run again. |
-| `já existe uma pasta em …/plugins/quotaguard` | Ask the user before deleting that folder; then run again. |
-| Plugin doesn't show in Plugins | Close and reopen Antigravity. |
+| `needs Node 22.13` | Update Node (step 1) and run again. |
+| `…was not created by this installer` | Another plugin uses that folder name: ask the user before touching it. |
+| Plugin doesn't show in Plugins | Run the install command again; if still missing, quit and reopen Antigravity. |
 | Dashboard without "Account quota" | Wait 2 min; if it persists, disable and re-enable the plugin in Plugins. |
 | No system notification (macOS) | System Settings → Notifications → allow "Script Editor". |
 | Wrong language | Dashboard footer → Language. |

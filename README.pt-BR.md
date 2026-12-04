@@ -30,7 +30,8 @@ Requisitos: Antigravity e [Node.js](https://nodejs.org) 22.13 ou mais novo. Func
 npx github:alexrocha161010/quotaguard
 ```
 
-Depois, no Antigravity: **Plugins → QuotaGuard** (ative se estiver desligado) e abra o painel **QuotaGuard** na barra lateral.
+O Antigravity encontra o plugin sozinho, sem reiniciar. Abra o painel **QuotaGuard** na barra lateral.
+Quando uma IA roda o comando dentro do Antigravity, o instalador ainda confirma que o plugin carregou e está ativo.
 
 ## Atualizar
 
@@ -43,7 +44,7 @@ O código novo carrega sozinho; se o painel pedir, feche e abra de novo.
 npx github:alexrocha161010/quotaguard --remove
 ```
 
-Não use o botão **Remove** do Antigravity: ele não limpa a instalação.
+O botão **Remove** do Antigravity também funciona.
 Seus dados ficam em `~/.gemini/antigravity/plugin_data/quotaguard` (apague a pasta se quiser zerar).
 
 ## Internet
@@ -63,7 +64,7 @@ e baixa a versão nova só quando você clica em **Atualizar**. Nada da sua máq
 git clone https://github.com/alexrocha161010/quotaguard.git && cd quotaguard
 npm install
 npm run build        # gera dist/painel.html
-node install.mjs     # liga esta pasta no Antigravity (edições valem na hora)
+node install.mjs --link   # liga este clone no Antigravity (edições valem na hora)
 ```
 
 Os textos ficam em [`shared/i18n.mjs`](shared/i18n.mjs). Para um idioma novo, copie o bloco `en`, traduza e adicione em `LANGS`.

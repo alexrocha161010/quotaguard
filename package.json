@@ -1,6 +1,6 @@
 {
   "name": "quotaguard",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "build": "node app/build.mjs",
