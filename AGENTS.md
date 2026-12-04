@@ -1,55 +1,58 @@
-# QuotaGuard — instruções para assistentes de IA
+# QuotaGuard — instructions for AI assistants
 
-Se o usuário colou o link deste repositório e pediu para instalar, siga estes passos.
-Fale com ele em linguagem simples e no idioma dele.
+If the user pasted this repository's link and asked you to install it, follow these steps.
+Talk to the user in plain language and **in their language** (the plugin itself supports English and Portuguese).
 
-## O que é
+## What it is
 
-Plugin para o **Antigravity** (IDE do Google). Mostra para onde vão os tokens e avisa quando a cota está acabando.
-Roda só na máquina do usuário; não envia nada para fora; guarda só números (tokens, modelo, horário).
+A plugin for **Antigravity** (Google's IDE). It shows where tokens go and warns when quota is running out.
+It runs only on the user's machine, sends nothing out, and stores only numbers (tokens, model, time).
 
-## Instalar
+## Install
 
-1. **Confira o Node:** rode `node -v`.
-   - Precisa ser **22.13 ou mais novo**.
-   - Se não tiver ou for antigo, peça para o usuário instalar a versão LTS em https://nodejs.org
-     (no macOS com Homebrew: `brew install node`). Não instale nada sem ele concordar.
-2. **Instale:** rode `npx -y github:alexrocha161010/quotaguard`.
-   - Deve terminar com `QuotaGuard · versão X instalada em …` ou `já instalado; atualizado…`.
-3. **Confira** se existe o atalho `~/.gemini/config/plugins/quotaguard`
+1. **Check Node:** run `node -v`.
+   - It must be **22.13 or newer**.
+   - If missing or older, ask the user to install the LTS from https://nodejs.org
+     (macOS with Homebrew: `brew install node`). Don't install anything without their OK.
+2. **Install:** run `npx -y github:alexrocha161010/quotaguard`.
+   - It should end with `QuotaGuard · versão X instalada em …` or `já instalado; atualizado…`
+     (installer messages are in Portuguese for now).
+3. **Check** that the link `~/.gemini/config/plugins/quotaguard` exists
    (Windows: `%USERPROFILE%\.gemini\config\plugins\quotaguard`).
-4. **Oriente o usuário** a terminar no Antigravity:
-   - abrir **Plugins** na barra lateral;
-   - ativar **QuotaGuard** se estiver desligado;
-   - clicar em **QuotaGuard** na barra lateral para abrir o painel.
-   - A primeira leitura da cota aparece em até 2 minutos.
+4. **Guide the user** to finish in Antigravity:
+   - open **Plugins** in the sidebar;
+   - enable **QuotaGuard** if it is off;
+   - click **QuotaGuard** in the sidebar to open the dashboard.
+   - The first quota reading shows up within 2 minutes.
 
-## Atualizar
+## Update
 
-Rode o mesmo comando do passo 2. Não precisa reiniciar o Antigravity.
+The dashboard shows an **Update** button when a new version is out. Or run the command from step 2 again.
+No Antigravity restart needed.
 
-## Remover
+## Uninstall
 
-Rode `npx -y github:alexrocha161010/quotaguard --remove`.
-Não mande usar o botão **Remove** do Antigravity.
+Run `npx -y github:alexrocha161010/quotaguard --remove`.
+Don't tell the user to use Antigravity's **Remove** button.
 
-## Problemas comuns
+## Common problems
 
-| Sintoma | O que fazer |
+| Symptom | What to do |
 |---|---|
-| `precisa do Node 22.13` | Atualizar o Node (passo 1) e rodar de novo. |
-| `já existe uma pasta em …/plugins/quotaguard` | Perguntar ao usuário antes de apagar essa pasta; depois rodar de novo. |
-| Plugin não aparece em Plugins | Fechar e abrir o Antigravity. |
-| Painel sem "Cota da conta" | Esperar 2 min; se continuar, desativar e ativar o plugin em Plugins. |
-| Notificação do sistema não aparece (macOS) | Ajustes do Sistema → Notificações → permitir "Editor de Scripts". |
+| `precisa do Node 22.13` | Update Node (step 1) and run again. |
+| `já existe uma pasta em …/plugins/quotaguard` | Ask the user before deleting that folder; then run again. |
+| Plugin doesn't show in Plugins | Close and reopen Antigravity. |
+| Dashboard without "Account quota" | Wait 2 min; if it persists, disable and re-enable the plugin in Plugins. |
+| No system notification (macOS) | System Settings → Notifications → allow "Script Editor". |
+| Wrong language | Dashboard footer → Language. |
 
-## Não faça
+## Don't
 
-- Não edite arquivos em `~/.gemini/antigravity` (dados do Antigravity).
-- Não apague `~/.gemini/antigravity/plugin_data/quotaguard` sem o usuário pedir (é o histórico dele).
-- Não peça nem use senhas, tokens ou chaves: a instalação não precisa de nenhum.
+- Don't edit files in `~/.gemini/antigravity` (Antigravity's data).
+- Don't delete `~/.gemini/antigravity/plugin_data/quotaguard` unless the user asks (it's their history).
+- Don't ask for or use passwords, tokens or keys: installing needs none.
 
-## Depois de instalado
+## After install
 
-O plugin oferece a ferramenta `resumo` (servidor `quotaguard_guard`).
-Quando o usuário perguntar sobre gasto de tokens, cota ou desperdício, use essa ferramenta em vez de estimar.
+The plugin provides the `resumo` tool (server `quotaguard_guard`).
+When the user asks about token usage, quota or waste, call that tool instead of estimating.

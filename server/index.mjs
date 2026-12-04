@@ -3,7 +3,9 @@
 // Ferramentas:
 //   resumo      → visível ao agente e abre o painel (inline / painel lateral / página)
 //   dados       → só o painel chama (troca de período)
-//   configurar  → só o painel chama (importar histórico anterior à instalação)
+//   conversas   → só o painel chama (lista paginada)
+//   configurar  → só o painel chama (histórico anterior, idioma)
+//   atualizar   → só o painel chama (checar/aplicar versão nova)
 process.removeAllListeners('warning'); // silencia o aviso experimental do node:sqlite
 import { readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -15,8 +17,8 @@ const argData = process.argv.find((a) => a.startsWith('--data='))?.slice(7);
 const DATA = argData && !argData.includes('${') ? argData : join(homedir(), '.quotaguard');
 const VERSION = () => { try { return JSON.parse(readFileSync(join(HERE, '..', 'plugin.json'), 'utf-8')).version || '0'; } catch { return '0'; } };
 
-// Hot reload: se tools.mjs ou engine.mjs mudarem, recarrega na próxima requisição.
-const WATCHED = ['tools.mjs', 'engine.mjs'].map((f) => join(HERE, f));
+// Hot reload: se algum desses arquivos mudar, recarrega na próxima requisição.
+const WATCHED = ['tools.mjs', 'engine.mjs', 'update.mjs', '../shared/i18n.mjs', '../shared/lang.mjs'].map((f) => join(HERE, f));
 const stamp = () => WATCHED.map((f) => { try { return statSync(f).mtimeMs; } catch { return 0; } }).join(':');
 let current = null, currentStamp = '';
 async function getHandler() {

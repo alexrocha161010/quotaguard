@@ -1,0 +1,160 @@
+// QuotaGuard — textos em todos os idiomas (painel, avisos, notificações, resumo para a IA).
+// Novo idioma: copie o bloco `en`, traduza e adicione em LANGS. Chaves faltando caem no inglês.
+// Sem dependências de Node: este arquivo também vai embutido no painel.
+
+const en = {
+  locale: 'en-US',
+  // períodos
+  p_hoje: 'Today', p_semana: 'This week', p_7d: '7 days', p_30d: '30 days', p_mes: 'This month', p_tudo: 'All',
+  // geral
+  loading: 'Loading…', reading: 'Reading your usage…', noData: 'No data.',
+  showLess: 'show less', more: '+ {n} more', seeConvs: 'See conversations: {x}', weekOf: 'week of ',
+  untitled: '(untitled)', noProject: 'no project', all: 'All',
+  monitoringSince: 'Monitoring since {d}', histIncluded: ' · earlier history included', updatedAt: ' · updated at {t}',
+  planTitle: 'Plan of the account signed in to Antigravity',
+  // KPIs
+  kpiTokens: 'tokens in period', kpiNoCache: 'uncached (input + output)', kpiCache: 'of context came from cache',
+  kpiConvs: 'conversations · {n} calls',
+  emptyPeriod: 'No usage recorded in this period since install.', seeHistory: 'Also show history from before install',
+  // cota
+  quotaTitle: 'Account quota', w_weekly: 'Weekly', w_5h: '5 hours', pill_weekly: 'week', pill_5h: '5h',
+  collapse: 'Collapse', seeDetails: 'See details', chevCollapse: '▾ collapse', chevDetails: '▸ details',
+  quotaReadAt: 'Read from Antigravity at {t} · % = how much is left.', left: '{p}% left',
+  renews: 'renews {when} · this machine this cycle: <b>{n}</b> uncached ({c} calls)',
+  quotaShared: 'Quota belongs to the whole account (everyone who uses it). Only this machine\'s share is shown here; with everyone on QuotaGuard you can compare shares.',
+  // seções
+  savings: 'Where you can save', nothingUnusual: 'Nothing unusual in this period. 👍',
+  alertsShown: 'Alerts shown during conversations',
+  byModel: 'By model', byTask: 'By task type', byWeek: 'By week', byDay: 'By day', byWeight: 'By model weight', byProject: 'By project',
+  footerPrivacy: 'Only numbers are read from your history (model, tokens, tool names). Conversation text is never read.',
+  includeHistory: 'include history from before install', language: 'Language', langAuto: 'Automatic',
+  // tabela / lista
+  c_conv: 'Conversation', c_model: 'Model', c_task: 'Task', c_complexity: 'Complexity', c_calls: 'Calls', c_tokens: 'Tokens',
+  topConvs: 'Conversations that used the most', seeAll: 'See all ({n}) →', noConvs: 'No conversations in this period.',
+  allConvs: 'All conversations', listMeta: '· {n} in period · {t} tokens', back: '← Back to summary',
+  search: 'Search by title…', fTask: 'Task', fModel: 'Model', fProject: 'Project', fWeight: 'Weight', sort: 'Sort',
+  sortTokens: 'Most tokens', sortCalls: 'Most calls', sortRecent: 'Most recent', sortName: 'Name',
+  clearFilters: 'clear filters', noMatch: 'No conversations match these filters.',
+  prev: '‹ Previous', next: 'Next ›', pageOf: 'Page <b>{p}</b> of {n}',
+  // detalhe da conversa
+  convFallback: '(conversation)', close: 'Close', lastActivity: '{proj} · last activity {d}',
+  mainModel: 'Main model', taskType: 'Task type', complexity: 'Complexity', modelCalls: 'Model calls',
+  tokensTotal: 'Tokens (total)', noCacheRow: 'Uncached (input + output)', cacheRow: 'Cache', cacheOfCtx: '({p} of context)',
+  maxCtx: 'Largest context in one call', fileEdits: 'File edits', oneFileEdited: '· one file edited {n}x',
+  noDetails: 'No details for this conversation in the selected period.', alertsInConv: 'Alerts in this conversation',
+  howToOpen: 'To open the conversation, find its title in the sidebar, or ask in chat "how much did I spend?": names become links there.',
+  // classificações
+  tier_light: 'Light', tier_medium: 'Medium', tier_heavy: 'Heavy',
+  cx_light: 'Light', cx_medium: 'Medium', cx_heavy: 'Heavy',
+  cat_sql: 'SQL / Database', cat_mobile: 'Mobile code', cat_web: 'Web code', cat_docs: 'Docs / Text', cat_code: 'Code (other)',
+  cat_build: 'Build / Debug', cat_research: 'Web research', cat_investigation: 'Investigation', cat_chat: 'Chat / Question',
+  // alertas do relatório
+  alert_inchada: 'Bloated conversation: context reached {ctx} over {calls} calls ({share} of the period). Starting a new conversation would have been cheaper.',
+  alert_pesado_leve: 'Heavy model ({model}) on a light task ({calls} calls, {edits} edits). A medium model would do.',
+  alert_retrabalho: 'Rework: the same file was edited {n}x in this conversation.',
+  alert_cache: 'Only {share} of context came from cache. Short conversations and switching models midway break the cache.',
+  // atualização
+  updateAvailable: 'New version {v} available', updateBtn: 'Update', updating: 'Updating…',
+  updated: 'Updated to {v}. Close and reopen this panel to load it.', updateFailed: 'Update failed: {e}',
+  checkUpdates: 'check for updates', checking: 'checking…', upToDate: 'You are on the latest version ({v}).',
+  updateOffline: 'Could not reach GitHub to check for updates.',
+  // avisos na conversa (hook) — markdown
+  hook_ctx300: '🔴 **QuotaGuard** · This conversation now sends **{ctx} tokens of context on every call** ({calls} calls so far). Each new message here is expensive. If you can, ask for a summary and continue in a **new conversation**.',
+  hook_ctx150: '🟡 **QuotaGuard** · This conversation passed **{ctx} tokens of context** per call ({calls} calls). If the topic changed, a **new conversation** is much cheaper.',
+  hook_heavyShort: '🟡 **QuotaGuard** · Short message on a **heavy** model ({model}). For quick questions, a medium or light model works and saves quota.',
+  hook_rework: '🟡 **QuotaGuard** · The file **{file}** was edited **{n}x** in this conversation. Worth pausing to review the plan and give a more precise instruction before continuing.',
+  hook_quota: '{icon} **QuotaGuard** · {win} quota for **{group}**: **{p}%** left (renews {when}). If you can, use a model from another group for now.',
+  hw_weekly: 'Weekly', hw_5h: '5-hour',
+  // notificação do sistema
+  notify_low: '{group}: {win} quota at {p}% left · renews {when}', nw_weekly: 'weekly', nw_5h: '5-hour',
+  // resumo para a IA (ferramenta `resumo`)
+  ai_head: 'QuotaGuard — period "{p}" (since {from}; monitoring since {inst}{hist}).', ai_start: 'the beginning', ai_hist: ', earlier history included',
+  ai_total: 'Total: {tot} tokens ({i} input, {k} cache, {o} output) in {convs} conversations and {calls} calls. Cache: {cache}.',
+  ai_byModel: 'By model: {x}.', ai_byCat: 'By category: {x}.',
+  ai_waste: 'Waste: heavy model on light task {hl} conv ({hlt}); bloated conversations {b} ({bt}); rework {r} conv.',
+  ai_alerts: 'Alerts:', ai_top: 'Top conversations:',
+  ai_tail: 'The visual panel is already open for the user; answer in a few lines without repeating every number, in the user\'s language. When citing a conversation, use the markdown link exactly as above (conversation://...) so the user can click it.',
+};
+
+const pt = {
+  locale: 'pt-BR',
+  p_hoje: 'Hoje', p_semana: 'Semana', p_7d: '7 dias', p_30d: '30 dias', p_mes: 'Mês', p_tudo: 'Tudo',
+  loading: 'Carregando…', reading: 'Lendo seu consumo…', noData: 'Sem dados.',
+  showLess: 'mostrar menos', more: '+ {n} mais', seeConvs: 'Ver conversas: {x}', weekOf: 'semana de ',
+  untitled: '(sem título)', noProject: 'sem projeto', all: 'Todos',
+  monitoringSince: 'Monitorando desde {d}', histIncluded: ' · histórico anterior incluído', updatedAt: ' · atualizado às {t}',
+  planTitle: 'Plano da conta logada no Antigravity',
+  kpiTokens: 'tokens no período', kpiNoCache: 'sem cache (input + output)', kpiCache: 'do contexto veio de cache',
+  kpiConvs: 'conversas · {n} chamadas',
+  emptyPeriod: 'Nenhum consumo registrado neste período desde a instalação.', seeHistory: 'Ver também o histórico anterior à instalação',
+  quotaTitle: 'Cota da conta', w_weekly: 'Semanal', w_5h: '5 horas', pill_weekly: 'semana', pill_5h: '5h',
+  collapse: 'Recolher', seeDetails: 'Ver detalhes', chevCollapse: '▾ recolher', chevDetails: '▸ detalhes',
+  quotaReadAt: 'Lida do Antigravity às {t} · % = quanto ainda resta.', left: 'restam {p}%',
+  renews: 'renova {when} · esta máquina neste ciclo: <b>{n}</b> sem cache ({c} chamadas)',
+  quotaShared: 'A cota é da conta inteira (todas as pessoas que usam). Aqui aparece só a parte desta máquina; com todos usando o QuotaGuard, dá para comparar as partes.',
+  savings: 'Onde dá para economizar', nothingUnusual: 'Nada fora do normal neste período. 👍',
+  alertsShown: 'Avisos mostrados durante as conversas',
+  byModel: 'Por modelo', byTask: 'Por tipo de tarefa', byWeek: 'Por semana', byDay: 'Por dia', byWeight: 'Por peso do modelo', byProject: 'Por projeto',
+  footerPrivacy: 'Só números saem dos seus históricos (modelo, tokens, nome das ferramentas). O texto das conversas nunca é lido.',
+  includeHistory: 'incluir histórico anterior à instalação', language: 'Idioma', langAuto: 'Automático',
+  c_conv: 'Conversa', c_model: 'Modelo', c_task: 'Tarefa', c_complexity: 'Complexidade', c_calls: 'Chamadas', c_tokens: 'Tokens',
+  topConvs: 'Conversas que mais gastaram', seeAll: 'Ver todas ({n}) →', noConvs: 'Sem conversas no período.',
+  allConvs: 'Todas as conversas', listMeta: '· {n} no período · {t} tokens', back: '← Voltar ao resumo',
+  search: 'Buscar pelo título…', fTask: 'Tarefa', fModel: 'Modelo', fProject: 'Projeto', fWeight: 'Peso', sort: 'Ordenar',
+  sortTokens: 'Mais tokens', sortCalls: 'Mais chamadas', sortRecent: 'Mais recentes', sortName: 'Nome',
+  clearFilters: 'limpar filtros', noMatch: 'Nenhuma conversa com esses filtros.',
+  prev: '‹ Anterior', next: 'Próxima ›', pageOf: 'Página <b>{p}</b> de {n}',
+  convFallback: '(conversa)', close: 'Fechar', lastActivity: '{proj} · última atividade {d}',
+  mainModel: 'Modelo principal', taskType: 'Tipo de tarefa', complexity: 'Complexidade', modelCalls: 'Chamadas ao modelo',
+  tokensTotal: 'Tokens (total)', noCacheRow: 'Sem cache (input + output)', cacheRow: 'Cache', cacheOfCtx: '({p} do contexto)',
+  maxCtx: 'Maior contexto numa chamada', fileEdits: 'Edições de arquivo', oneFileEdited: '· um arquivo editado {n}x',
+  noDetails: 'Sem detalhes desta conversa no período selecionado.', alertsInConv: 'Avisos nesta conversa',
+  howToOpen: 'Para abrir a conversa, procure pelo título na barra lateral, ou pergunte no chat "quanto gastei?": lá os nomes viram links.',
+  tier_light: 'Leve', tier_medium: 'Médio', tier_heavy: 'Pesado',
+  cx_light: 'Leve', cx_medium: 'Média', cx_heavy: 'Pesada',
+  cat_sql: 'SQL / Banco', cat_mobile: 'Código Mobile', cat_web: 'Código Web', cat_docs: 'Docs / Texto', cat_code: 'Código (outro)',
+  cat_build: 'Build / Debug', cat_research: 'Pesquisa Web', cat_investigation: 'Investigação', cat_chat: 'Chat / Dúvida',
+  alert_inchada: 'Conversa inchada: contexto chegou a {ctx} em {calls} chamadas ({share} do período). Abrir uma conversa nova teria saído mais barato.',
+  alert_pesado_leve: 'Modelo pesado ({model}) numa tarefa leve ({calls} chamadas, {edits} edições). Um modelo médio resolveria.',
+  alert_retrabalho: 'Retrabalho: o mesmo arquivo foi editado {n}x nessa conversa.',
+  alert_cache: 'Só {share} do contexto veio de cache. Conversas curtas e trocas de modelo no meio derrubam o cache.',
+  updateAvailable: 'Nova versão {v} disponível', updateBtn: 'Atualizar', updating: 'Atualizando…',
+  updated: 'Atualizado para {v}. Feche e abra o painel de novo para carregar.', updateFailed: 'Falha ao atualizar: {e}',
+  checkUpdates: 'procurar atualização', checking: 'procurando…', upToDate: 'Você está na versão mais nova ({v}).',
+  updateOffline: 'Não consegui falar com o GitHub para procurar atualização.',
+  hook_ctx300: '🔴 **QuotaGuard** · Esta conversa já envia **{ctx} tokens de contexto a cada chamada** ({calls} chamadas até agora). Cada nova mensagem aqui custa caro. Se puder, peça um resumo e continue numa **conversa nova**.',
+  hook_ctx150: '🟡 **QuotaGuard** · Esta conversa passou de **{ctx} tokens de contexto** por chamada ({calls} chamadas). Se o assunto mudou, abrir uma **conversa nova** sai bem mais barato.',
+  hook_heavyShort: '🟡 **QuotaGuard** · Mensagem curta num modelo **pesado** ({model}). Para perguntas rápidas, um modelo médio ou leve resolve e poupa cota.',
+  hook_rework: '🟡 **QuotaGuard** · O arquivo **{file}** já foi editado **{n}x** nesta conversa. Vale parar, revisar o plano e dar uma instrução mais precisa antes de seguir.',
+  hook_quota: '{icon} **QuotaGuard** · Cota {win} **{group}**: restam **{p}%** (renova {when}). Se puder, use um modelo de outro grupo por enquanto.',
+  hw_weekly: 'semanal', hw_5h: 'de 5 horas',
+  notify_low: '{group}: cota {win} com {p}% restante · renova {when}', nw_weekly: 'semanal', nw_5h: 'de 5h',
+  ai_head: 'QuotaGuard — período "{p}" (desde {from}; monitorando desde {inst}{hist}).', ai_start: 'o início', ai_hist: ', histórico anterior incluído',
+  ai_total: 'Total: {tot} tokens ({i} input, {k} cache, {o} output) em {convs} conversas e {calls} chamadas. Cache: {cache}.',
+  ai_byModel: 'Por modelo: {x}.', ai_byCat: 'Por categoria: {x}.',
+  ai_waste: 'Desperdício: pesado em tarefa leve {hl} conv ({hlt}); conversas inchadas {b} ({bt}); retrabalho {r} conv.',
+  ai_alerts: 'Alertas:', ai_top: 'Top conversas:',
+  ai_tail: 'O painel visual já está aberto para o usuário; responda em poucas linhas, sem repetir todos os números. Ao citar uma conversa, use o link markdown exatamente como acima (conversation://...), para o usuário poder clicar.',
+};
+
+export const LANGS = { en, pt };
+export const LANG_NAMES = { en: 'English', pt: 'Português' };
+
+// "pt-BR", "pt_PT.UTF-8" → "pt"; qualquer outro → "en"
+export function normLang(x) {
+  const s = String(x || '').toLowerCase();
+  for (const k of Object.keys(LANGS)) if (s === k || s.startsWith(k + '-') || s.startsWith(k + '_')) return k;
+  return 'en';
+}
+
+export function t(lang, key, vars) {
+  let s = (LANGS[lang] && LANGS[lang][key]) ?? en[key] ?? key;
+  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m));
+  return s;
+}
+
+// Rótulo de data curto: 04/12 (pt) ou 12/04 (en).
+export function dayLabel(lang, isoDay) {
+  const [, m, d] = isoDay.split('-');
+  return lang === 'pt' ? `${d}/${m}` : `${m}/${d}`;
+}

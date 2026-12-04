@@ -12,6 +12,8 @@ import {
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { groupOf, readQuota, tierOf } from './engine.mjs';
+import { t } from '../shared/i18n.mjs';
+import { resolveLang } from '../shared/lang.mjs';
 
 export const LIMITS = {
   ctxWarn: 150_000,   // contexto por chamada: 1º aviso
@@ -88,36 +90,36 @@ function advance(st, file) {
 
 const k = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1e3)}k`;
 
-export function decide(st, p) {
+export function decide(st, p, L = 'en') {
   const alerts = [];
   const once = (key, text) => { if (!st.alerted.includes(key)) { st.alerted.push(key); alerts.push({ key, text }); } };
 
   // 1) Conversa inchada
   if (st.lastCtx >= LIMITS.ctxStrong) {
-    once('ctx300', `🔴 **QuotaGuard** · Esta conversa já envia **${k(st.lastCtx)} tokens de contexto a cada chamada** (${st.calls} chamadas até agora). Cada nova mensagem aqui custa caro. Se puder, peça um resumo e continue numa **conversa nova**.`);
+    once('ctx300', t(L, 'hook_ctx300', { ctx: k(st.lastCtx), calls: st.calls }));
   } else if (st.lastCtx >= LIMITS.ctxWarn) {
-    once('ctx150', `🟡 **QuotaGuard** · Esta conversa passou de **${k(st.lastCtx)} tokens de contexto** por chamada (${st.calls} chamadas). Se o assunto mudou, abrir uma **conversa nova** sai bem mais barato.`);
+    once('ctx150', t(L, 'hook_ctx150', { ctx: k(st.lastCtx), calls: st.calls }));
   }
 
   // 2) Modelo pesado para uma mensagem curta no início da conversa
   const model = /gemini|claude|gpt|opus|sonnet|haiku|flash/i.test(p.modelName || '') ? p.modelName : st.lastModel;
   const msgLen = String(p.lastUserInput || '').trim().length;
   const turnStart = st.lastType === 'USER_INPUT' || st.calls === 0;
-  if (turnStart && st.calls <= 1 && model && tierOf(model) === 'Pesado' && msgLen > 0 && msgLen <= LIMITS.shortMsg) {
-    once('heavy-short', `🟡 **QuotaGuard** · Mensagem curta num modelo **pesado** (${model}). Para perguntas rápidas, um modelo médio ou leve resolve e poupa cota.`);
+  if (turnStart && st.calls <= 1 && model && tierOf(model) === 'heavy' && msgLen > 0 && msgLen <= LIMITS.shortMsg) {
+    once('heavy-short', t(L, 'hook_heavyShort', { model }));
   }
 
   // 3) Retrabalho: mesmo arquivo editado muitas vezes
   for (const [h, f] of Object.entries(st.files)) {
     if (f.n >= LIMITS.reworkEdits) {
-      once(`rework-${h}`, `🟡 **QuotaGuard** · O arquivo **${f.name}** já foi editado **${f.n}x** nesta conversa. Vale parar, revisar o plano e dar uma instrução mais precisa antes de seguir.`);
+      once(`rework-${h}`, t(L, 'hook_rework', { file: f.name, n: f.n }));
     }
   }
   return alerts;
 }
 
 // Cota do grupo do modelo em uso: avisa em 25% e 10% restantes, uma vez por ciclo (para todas as conversas).
-function quotaAlerts(dir, model) {
+function quotaAlerts(dir, model, L = 'en') {
   const q = readQuota(dir);
   const g = model ? groupOf(q, model) : null;
   if (!g) return [];
@@ -132,9 +134,9 @@ function quotaAlerts(dir, model) {
     const key = `${g.name}|${b.window}|${b.reset}|${thr}`;
     if (done.includes(key)) continue;
     done.push(key);
-    const when = new Date(b.reset).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    const jan = b.window === 'weekly' ? 'semanal' : b.window === '5h' ? 'de 5 horas' : b.window;
-    outA.push({ key: `quota-${thr}`, text: `${thr === 10 ? '🔴' : '🟡'} **QuotaGuard** · Cota ${jan} **${g.name || g.models.slice(0, 3).join(', ')}**: restam **${Math.round(b.remaining * 100)}%** (renova ${when}). Se puder, use um modelo de outro grupo por enquanto.` });
+    const when = new Date(b.reset).toLocaleString(t(L, 'locale'), { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const win = ['weekly', '5h'].includes(b.window) ? t(L, `hw_${b.window}`) : b.window;
+    outA.push({ key: `quota-${thr}`, text: t(L, 'hook_quota', { icon: thr === 10 ? '🔴' : '🟡', win, group: g.name || g.models.slice(0, 3).join(', '), p: Math.round(b.remaining * 100), when }) });
   }
   if (outA.length) writeFileSync(f, JSON.stringify(done.slice(-200)));
   return outA;
@@ -148,9 +150,10 @@ function main() {
   const dir = dataDir();
   const st = loadConv(dir, p.conversationId);
   advance(st, file);
-  const alerts = decide(st, p);
+  const L = resolveLang(dir);
+  const alerts = decide(st, p, L);
   const model = /gemini|claude|gpt|opus|sonnet|haiku|flash/i.test(p.modelName || '') ? p.modelName : st.lastModel;
-  alerts.push(...quotaAlerts(dir, model));
+  alerts.push(...quotaAlerts(dir, model, L));
   saveConv(dir, p.conversationId, st);
   if (!alerts.length) return out({});
   const now = new Date().toISOString();

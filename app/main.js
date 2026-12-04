@@ -1,18 +1,27 @@
 import { App, applyDocumentTheme, applyHostStyleVariables } from '@modelcontextprotocol/ext-apps/app-with-deps';
+import { t, dayLabel, normLang, LANG_NAMES } from '../shared/i18n.mjs';
 
 const $ = (s) => document.querySelector(s);
 const fmt = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n || 0);
 const pc = (x) => `${Math.round((x || 0) * 100)}%`;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const dt = (iso) => iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
-const TIER = { Leve: 'leve', 'Médio': 'medio', Pesado: 'pesado' };
-const PERIODOS = [['hoje', 'Hoje'], ['semana', 'Semana'], ['7d', '7 dias'], ['30d', '30 dias'], ['tudo', 'Tudo']];
+// Idioma: o servidor decide (sistema ou escolha no painel); até a 1ª resposta, usa o do navegador.
+const L = () => state.data?.lang || normLang(navigator.language);
+const T = (k, v) => t(L(), k, v);
+const LOC = () => T('locale');
+const dt = (iso) => iso ? new Date(iso).toLocaleString(LOC(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+const TIER = { light: 'leve', medium: 'medio', heavy: 'pesado' };
+const tierName = (k) => T(`tier_${k}`);
+const catName = (k) => T(`cat_${k}`);
+const projName = (k) => (!k || k === '__none__') ? T('noProject') : k;
+const titleOf = (x) => x || T('untitled');
+const PERIODOS = ['hoje', 'semana', '7d', '30d', 'tudo'];
 
-let state = { periodo: 'semana', data: null, loading: false, expand: {} };
+let state = { periodo: 'semana', data: null, loading: false, expand: {}, upd: null };
 // lista completa de conversas (paginada no servidor)
 const LIST0 = { open: false, pagina: 1, tamanho: 20, categoria: '', modelo: '', projeto: '', peso: '', ordem: 'tokens', busca: '' };
 let list = { ...LIST0, data: null, loading: false };
-const app = new App({ name: 'QuotaGuard', version: '0.1.0' }, {});
+const app = new App({ name: 'QuotaGuard', version: '0.2.0' }, {});
 
 function theme(ctx) {
   if (ctx?.theme) applyDocumentTheme(ctx.theme);
@@ -24,16 +33,30 @@ app.ontoolresult = (res) => { if (res?.structuredContent) { state.data = res.str
 app.onhostcontextchanged = theme;
 
 async function call(name, args, { silent = false } = {}) {
-  if (state.loading) return;
+  if (state.loading) return null;
   state.loading = true; if (!silent) render();
   try {
     const res = await app.callServerTool({ name, arguments: args });
+    if (res?.isError) throw new Error(res.content?.[0]?.text || 'error');
     if (res?.structuredContent) state.data = res.structuredContent;
+    state.error = null;
+    return res?.structuredContent || null;
   } catch (e) {
     state.error = String(e?.message || e);
+    return null;
   } finally {
     state.loading = false; render();
   }
+}
+
+// Chamada direta (sem a trava de "carregando"): usada pelos botões de atualização.
+async function direct(name, args) {
+  try {
+    const res = await app.callServerTool({ name, arguments: args });
+    if (res?.isError) throw new Error(res.content?.[0]?.text || 'error');
+    if (res?.structuredContent) state.data = res.structuredContent;
+    return { ok: true, data: res?.structuredContent || null };
+  } catch (e) { return { ok: false, error: String(e?.message || e) }; }
 }
 
 async function loadList({ silent = false } = {}) {
@@ -59,48 +82,49 @@ setInterval(() => {
 }, 30_000);
 
 function bars(items, opts = {}) {
-  if (!items?.length) return '<p class="muted">Sem dados.</p>';
+  if (!items?.length) return `<p class="muted">${T('noData')}</p>`;
   const max = Math.max(...items.map((x) => x.tot)) || 1;
+  const label = opts.label || ((x) => x);
   const limit = opts.limit || 8;
   const open = opts.key && state.expand[opts.key];
   const shown = open ? items : items.slice(0, limit);
   const more = opts.key && items.length > limit
-    ? `<button class="link more" data-expand="${opts.key}">${open ? 'mostrar menos' : `+ ${items.length - limit} mais`}</button>` : '';
+    ? `<button class="link more" data-expand="${opts.key}">${open ? T('showLess') : T('more', { n: items.length - limit })}</button>` : '';
   return `<ul class="bars">${shown.map((x) => `
-    <li ${opts.filter ? `class="click" data-f="${opts.filter}" data-v="${esc(x.name)}" title="Ver conversas: ${esc(x.name)}"` : ''}>
-      <div class="bl"><span class="name">${esc(x.name)}</span>${x.tier ? `<span class="tag ${TIER[x.tier]}">${x.tier}</span>` : ''}</div>
+    <li ${opts.filter ? `class="click" data-f="${opts.filter}" data-v="${esc(x.name)}" title="${esc(T('seeConvs', { x: label(x.name) }))}"` : ''}>
+      <div class="bl"><span class="name">${esc(label(x.name))}</span>${x.tier && !opts.noTag ? `<span class="tag ${TIER[x.tier]}">${tierName(x.tier)}</span>` : ''}</div>
       <div class="track"><div class="fill ${x.tier ? TIER[x.tier] : ''}" style="width:${(x.tot / max) * 100}%"></div></div>
       <div class="bv">${fmt(x.tot)} <span class="muted">${pc(x.pct)}</span></div>
     </li>`).join('')}</ul>${more}`;
 }
 
 function days(list) {
-  if (!list?.length) return '<p class="muted">Sem dados.</p>';
+  if (!list?.length) return `<p class="muted">${T('noData')}</p>`;
   const max = Math.max(...list.map((x) => x.tot)) || 1;
   return `<div class="days">${list.map((d) => `
-    <div class="day" title="${d.week ? 'semana de ' : ''}${d.day}: ${fmt(d.tot)}">
+    <div class="day" title="${d.week ? T('weekOf') : ''}${dayLabel(L(), d.day)}: ${fmt(d.tot)}">
       <div class="col"><div class="colfill" style="height:${Math.max(2, (d.tot / max) * 100)}%"></div></div>
-      <span>${esc(d.label || d.day)}</span>
+      <span>${esc(dayLabel(L(), d.day))}</span>
     </div>`).join('')}</div>`;
 }
 
-const JANELA = { weekly: 'Semanal', '5h': '5 horas' };
+const winName = (w) => ['weekly', '5h'].includes(w) ? T(`w_${w}`) : esc(w);
 function quotaSection(q) {
   if (!q?.groups?.length) return '';
-  const quando = (iso) => iso ? new Date(iso).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+  const quando = (iso) => iso ? new Date(iso).toLocaleString(LOC(), { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
   const short = { 'Gemini Models': 'Gemini', 'Claude and GPT models': 'Claude/GPT' };
   const pill = (b) => {
     const lvl = b.remaining == null ? '' : b.remaining <= 0.10 ? 'crit' : b.remaining <= 0.25 ? 'warn' : 'ok';
-    return `<span class="qp ${lvl}">${b.window === 'weekly' ? 'semana' : b.window === '5h' ? '5h' : esc(b.window)} <b>${b.remaining == null ? '—' : Math.round(b.remaining * 100) + '%'}</b></span>`;
+    return `<span class="qp ${lvl}">${['weekly', '5h'].includes(b.window) ? T(`pill_${b.window}`) : esc(b.window)} <b>${b.remaining == null ? '—' : Math.round(b.remaining * 100) + '%'}</b></span>`;
   };
-  const line = `<button class="qline" data-expand="quota" title="${state.expand.quota ? 'Recolher' : 'Ver detalhes'}">
-    <span class="qtitle">Cota da conta</span>
+  const line = `<button class="qline" data-expand="quota" title="${state.expand.quota ? T('collapse') : T('seeDetails')}">
+    <span class="qtitle">${T('quotaTitle')}</span>
     ${q.groups.map((g) => `<span class="qgrp"><span class="muted">${esc(short[g.name] || g.name)}</span> ${g.buckets.map(pill).join(' ')}</span>`).join('<span class="qsep">·</span>')}
-    <span class="qchev">${state.expand.quota ? '▾ recolher' : '▸ detalhes'}</span>
+    <span class="qchev">${state.expand.quota ? T('chevCollapse') : T('chevDetails')}</span>
   </button>`;
   if (!state.expand.quota) return `<section class="card qcompact">${line}</section>`;
   return `<section class="card qcompact">${line}
-    <p class="muted sm">Lida do Antigravity às ${dt(q.t)} · % = quanto ainda resta.</p>
+    <p class="muted sm">${T('quotaReadAt', { t: dt(q.t) })}</p>
     <div class="qgrid">${q.groups.map((g) => `
       <div class="qg">
         <div class="qname">${esc(g.name || g.models[0] || '')}</div><div class="muted sm">${esc(g.models.join(', '))}</div>
@@ -108,14 +132,23 @@ function quotaSection(q) {
           const used = b.remaining == null ? null : 1 - b.remaining;
           const lvl = b.remaining == null ? '' : b.remaining <= 0.10 ? 'crit' : b.remaining <= 0.25 ? 'warn' : '';
           return `<div class="qb">
-            <div class="qrow"><span>${JANELA[b.window] || esc(b.window)}</span><b class="${lvl}">${b.remaining == null ? '—' : `restam ${Math.round(b.remaining * 100)}%`}</b></div>
+            <div class="qrow"><span>${winName(b.window)}</span><b class="${lvl}">${b.remaining == null ? '—' : T('left', { p: Math.round(b.remaining * 100) })}</b></div>
             <div class="track"><div class="fill qfill ${lvl}" style="width:${used == null ? 0 : Math.max(1, used * 100)}%"></div></div>
-            <div class="muted sm">renova ${quando(b.reset)} · esta máquina neste ciclo: <b>${fmt(b.local.noCache)}</b> sem cache (${b.local.calls} chamadas)</div>
+            <div class="muted sm">${T('renews', { when: quando(b.reset), n: fmt(b.local.noCache), c: b.local.calls })}</div>
           </div>`;
         }).join('')}
       </div>`).join('')}</div>
-    <p class="muted sm">A cota é da conta inteira (todas as pessoas que usam). Aqui aparece só a parte desta máquina; com todos usando o QuotaGuard, dá para comparar as partes.</p>
+    <p class="muted sm">${T('quotaShared')}</p>
   </section>`;
+}
+
+function updateBar(d) {
+  const u = d.update;
+  if (state.upd?.done) return `<div class="upd ok">${esc(T('updated', { v: state.upd.done }))}</div>`;
+  if (state.upd?.error) return `<div class="upd err">${esc(T('updateFailed', { e: state.upd.error }))}</div>`;
+  if (!u?.available) return '';
+  return `<div class="upd"><span>⬆ ${esc(T('updateAvailable', { v: u.latest }))} <span class="muted sm">(v${esc(u.current)})</span></span>
+    <button class="btn primary" id="doUpdate" ${state.upd?.busy ? 'disabled' : ''}>${state.upd?.busy ? T('updating') : T('updateBtn')}</button></div>`;
 }
 
 function render() {
@@ -123,86 +156,95 @@ function render() {
   const head = `
     <header>
       <div>
-        <h1>QuotaGuard${d?.plan ? ` <span class="plan" title="Plano da conta logada no Antigravity">${esc(d.plan.name)}</span>` : ''}</h1>
-        <p class="muted">${d ? `Monitorando desde ${dt(d.installedAt)}${d.importHistory ? ' · histórico anterior incluído' : ''} · atualizado às ${new Date(d.generatedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} <button class="link" id="refresh" ${state.loading ? 'disabled' : ''}>↻</button>` : 'Carregando…'}</p>
+        <h1>QuotaGuard${d?.plan ? ` <span class="plan" title="${esc(T('planTitle'))}">${esc(d.plan.name)}</span>` : ''}</h1>
+        <p class="muted">${d ? `${T('monitoringSince', { d: dt(d.installedAt) })}${d.importHistory ? T('histIncluded') : ''}${T('updatedAt', { t: new Date(d.generatedAt).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) })} <button class="link" id="refresh" ${state.loading ? 'disabled' : ''}>↻</button>` : T('loading')}</p>
       </div>
-      <nav>${PERIODOS.map(([k, l]) => `<button data-p="${k}" class="${state.periodo === k ? 'on' : ''}" ${state.loading ? 'disabled' : ''}>${l}</button>`).join('')}</nav>
+      <nav>${PERIODOS.map((k) => `<button data-p="${k}" class="${state.periodo === k ? 'on' : ''}" ${state.loading ? 'disabled' : ''}>${T(`p_${k}`)}</button>`).join('')}</nav>
     </header>`;
-  if (!d) { $('#root').innerHTML = head + '<p class="muted pad">Lendo seu consumo…</p>'; bind(); return; }
-  const t = d.totals;
-  const empty = !t.tot;
+  if (!d) { $('#root').innerHTML = head + `<p class="muted pad">${T('reading')}</p>`; bind(); return; }
+  const tt = d.totals;
+  const empty = !tt.tot;
+  const u = d.update || {};
   $('#root').innerHTML = head + `
+    ${updateBar(d)}
     ${state.error ? `<div class="alert alto">${esc(state.error)}</div>` : ''}
     <section class="kpis">
-      <div class="kpi"><b>${fmt(t.tot)}</b><span>tokens no período</span></div>
-      <div class="kpi"><b>${fmt(t.input + t.output)}</b><span>sem cache (input + output)</span></div>
-      <div class="kpi"><b>${pc(t.cacheRatio)}</b><span>do contexto veio de cache</span></div>
-      <div class="kpi"><b>${t.convs}</b><span>conversas · ${t.calls} chamadas</span></div>
+      <div class="kpi"><b>${fmt(tt.tot)}</b><span>${T('kpiTokens')}</span></div>
+      <div class="kpi"><b>${fmt(tt.input + tt.output)}</b><span>${T('kpiNoCache')}</span></div>
+      <div class="kpi"><b>${pc(tt.cacheRatio)}</b><span>${T('kpiCache')}</span></div>
+      <div class="kpi"><b>${tt.convs}</b><span>${T('kpiConvs', { n: tt.calls })}</span></div>
     </section>
     ${empty ? `
       <div class="card emptyc">
-        <p>Nenhum consumo registrado neste período desde a instalação.</p>
-        ${d.importHistory ? '' : '<button id="hist">Ver também o histórico anterior à instalação</button>'}
+        <p>${T('emptyPeriod')}</p>
+        ${d.importHistory ? '' : `<button id="hist">${T('seeHistory')}</button>`}
       </div>` : ''}
     ${quotaSection(d.quota)}
-    ${d.alerts.length ? `<section class="card"><h2>Onde dá para economizar</h2>${d.alerts.map((a) => `
-      <div class="alert ${a.level}"><b>${esc(a.title || '')}</b>${a.title ? ' — ' : ''}${esc(a.text)}</div>`).join('')}</section>` : (empty ? '' : '<section class="card"><h2>Onde dá para economizar</h2><p class="muted">Nada fora do normal neste período. 👍</p></section>')}
-    ${d.sentAlerts?.length ? `<section class="card"><h2>Avisos mostrados durante as conversas</h2>${d.sentAlerts.map((a) => `
-      <div class="alert ${a.kind === 'ctx300' ? 'alto' : 'medio'}"><span class="muted sm">${a.conv ? `<button class="eye" data-conv="${esc(a.conv)}" title="Ver detalhes">👁</button> ` : ''}${dt(a.t)} · ${esc(a.title)}</span><br>${esc(a.text.replace(/\*\*/g, '').replace(/^[🔴🟡]\s*QuotaGuard\s*·\s*/u, ''))}</div>`).join('')}</section>` : ''}
+    ${d.alerts.length ? `<section class="card"><h2>${T('savings')}</h2>${d.alerts.map((a) => `
+      <div class="alert ${a.level}">${a.title || a.conv ? `<b>${esc(titleOf(a.title))}</b> — ` : ''}${esc(T(`alert_${a.kind}`, a.vars))}</div>`).join('')}</section>` : (empty ? '' : `<section class="card"><h2>${T('savings')}</h2><p class="muted">${T('nothingUnusual')}</p></section>`)}
+    ${d.sentAlerts?.length ? `<section class="card"><h2>${T('alertsShown')}</h2>${d.sentAlerts.map((a) => `
+      <div class="alert ${a.kind === 'ctx300' ? 'alto' : 'medio'}"><span class="muted sm">${a.conv ? `<button class="eye" data-conv="${esc(a.conv)}" title="${esc(T('seeDetails'))}">👁</button> ` : ''}${dt(a.t)} · ${esc(titleOf(a.title))}</span><br>${esc(a.text.replace(/\*\*/g, '').replace(/^[🔴🟡]\s*QuotaGuard\s*·\s*/u, ''))}</div>`).join('')}</section>` : ''}
     <section class="grid">
-      <div class="card"><h2>Por modelo</h2>${bars(d.byModel, { key: 'model', filter: 'modelo' })}</div>
-      <div class="card"><h2>Por tipo de tarefa</h2>${bars(d.byCategory, { key: 'cat', filter: 'categoria' })}</div>
+      <div class="card"><h2>${T('byModel')}</h2>${bars(d.byModel, { key: 'model', filter: 'modelo' })}</div>
+      <div class="card"><h2>${T('byTask')}</h2>${bars(d.byCategory, { key: 'cat', filter: 'categoria', label: catName })}</div>
     </section>
     <section class="grid">
-      <div class="card"><h2>${d.byDay?.[0]?.week ? 'Por semana' : 'Por dia'}</h2>${days(d.byDay)}</div>
-      <div class="card"><h2>Por peso do modelo</h2>${bars(d.byTier.map((x) => ({ ...x, tier: x.name })), { filter: 'peso' })}
-        <h2 class="mt">Por projeto</h2>${bars(d.byProject, { limit: 5, key: 'proj', filter: 'projeto' })}</div>
+      <div class="card"><h2>${d.byDay?.[0]?.week ? T('byWeek') : T('byDay')}</h2>${days(d.byDay)}</div>
+      <div class="card"><h2>${T('byWeight')}</h2>${bars(d.byTier.map((x) => ({ ...x, tier: x.name })), { filter: 'peso', label: tierName, noTag: true })}
+        <h2 class="mt">${T('byProject')}</h2>${bars(d.byProject, { limit: 5, key: 'proj', filter: 'projeto', label: projName })}</div>
     </section>
     ${list.open ? listSection() : topSection(d)}
     <footer class="muted sm">
-      Só números saem dos seus históricos (modelo, tokens, nome das ferramentas). O texto das conversas nunca é lido.
-      <label><input type="checkbox" id="histToggle" ${d.importHistory ? 'checked' : ''}> incluir histórico anterior à instalação</label>
+      <span>${T('footerPrivacy')}</span>
+      <span class="fr">
+        <label><input type="checkbox" id="histToggle" ${d.importHistory ? 'checked' : ''}> ${T('includeHistory')}</label>
+        <label>${T('language')} <select id="langSel">
+          <option value="auto" ${d.langChoice === 'auto' ? 'selected' : ''}>${T('langAuto')}</option>
+          ${Object.entries(LANG_NAMES).map(([k, n]) => `<option value="${k}" ${d.langChoice === k ? 'selected' : ''}>${n}</option>`).join('')}
+        </select></label>
+        <span>QuotaGuard v${esc(u.current || '?')} · <button class="link u" id="chkUpd" ${state.upd?.checking ? 'disabled' : ''}>${state.upd?.checking ? T('checking') : T('checkUpdates')}</button></span>
+      </span>
     </footer>`;
   bind();
 }
 
 function convRows(items) {
   return `<div class="tw"><table>
-    <thead><tr><th>Conversa</th><th>Modelo</th><th>Tarefa</th><th>Complexidade</th><th class="r">Chamadas</th><th class="r">Tokens</th></tr></thead>
+    <thead><tr><th>${T('c_conv')}</th><th>${T('c_model')}</th><th>${T('c_task')}</th><th>${T('c_complexity')}</th><th class="r">${T('c_calls')}</th><th class="r">${T('c_tokens')}</th></tr></thead>
     <tbody>${items.map((c) => `<tr>
-      <td><div class="tt"><button class="eye" data-conv="${esc(c.id)}" title="Ver detalhes">👁</button> ${esc(c.title)}</div><div class="muted sm">${esc(c.proj)} · ${dt(c.last)}</div></td>
-      <td><span class="tag ${TIER[c.tier]}">${c.tier}</span> <span class="sm">${esc(c.model)}</span></td>
-      <td>${esc(c.cat)}</td><td>${c.complexity}</td>
+      <td><div class="tt"><button class="eye" data-conv="${esc(c.id)}" title="${esc(T('seeDetails'))}">👁</button> ${esc(titleOf(c.title))}</div><div class="muted sm">${esc(projName(c.proj))} · ${dt(c.last)}</div></td>
+      <td><span class="tag ${TIER[c.tier]}">${tierName(c.tier)}</span> <span class="sm">${esc(c.model)}</span></td>
+      <td>${esc(catName(c.cat))}</td><td>${T(`cx_${c.complexity}`)}</td>
       <td class="r">${c.calls}</td><td class="r"><b>${fmt(c.tot)}</b></td></tr>`).join('')}</tbody></table></div>`;
 }
 
 function topSection(d) {
   return `<section class="card" id="convs">
-    <div class="sh"><h2>Conversas que mais gastaram</h2>${d.totals.convs > d.top.length ? `<button class="btn" id="seeAll">Ver todas (${d.totals.convs}) →</button>` : ''}</div>
-    ${d.top.length ? convRows(d.top) : '<p class="muted">Sem conversas no período.</p>'}
+    <div class="sh"><h2>${T('topConvs')}</h2>${d.totals.convs > d.top.length ? `<button class="btn" id="seeAll">${T('seeAll', { n: d.totals.convs })}</button>` : ''}</div>
+    ${d.top.length ? convRows(d.top) : `<p class="muted">${T('noConvs')}</p>`}
   </section>`;
 }
 
 function listSection() {
-  const L = list.data;
-  const f = L?.facets || { categorias: [], modelos: [], projetos: [], pesos: [] };
-  const sel = (key, label, opts) => `<label class="fl">${label}<select data-k="${key}"><option value="">Todos</option>${opts.map((o) => `<option ${list[key] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+  const Ld = list.data;
+  const f = Ld?.facets || { categorias: [], modelos: [], projetos: [], pesos: [] };
+  const sel = (key, label, opts, name = (x) => x) => `<label class="fl">${label}<select data-k="${key}"><option value="">${T('all')}</option>${opts.map((o) => `<option value="${esc(o)}" ${list[key] === o ? 'selected' : ''}>${esc(name(o))}</option>`).join('')}</select></label>`;
   const active = ['categoria', 'modelo', 'projeto', 'peso', 'busca'].some((k) => list[k]);
   return `<section class="card" id="convs">
-    <div class="sh"><h2>Todas as conversas ${L ? `<span class="muted sm">· ${L.total} no período · ${fmt(L.somaTokens)} tokens</span>` : ''}</h2><button class="btn" id="closeList">← Voltar ao resumo</button></div>
+    <div class="sh"><h2>${T('allConvs')} ${Ld ? `<span class="muted sm">${T('listMeta', { n: Ld.total, t: fmt(Ld.somaTokens) })}</span>` : ''}</h2><button class="btn" id="closeList">${T('back')}</button></div>
     <div class="filters">
-      <input type="search" id="busca" placeholder="Buscar pelo título…" value="${esc(list.busca)}">
-      ${sel('categoria', 'Tarefa', f.categorias)}${sel('modelo', 'Modelo', f.modelos)}${sel('projeto', 'Projeto', f.projetos)}${sel('peso', 'Peso', f.pesos)}
-      <label class="fl">Ordenar<select data-k="ordem">${[['tokens', 'Mais tokens'], ['chamadas', 'Mais chamadas'], ['recente', 'Mais recentes'], ['nome', 'Nome']].map(([v, l]) => `<option value="${v}" ${list.ordem === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      ${active ? '<button class="link" id="clearF">limpar filtros</button>' : ''}
+      <input type="search" id="busca" placeholder="${esc(T('search'))}" value="${esc(list.busca)}">
+      ${sel('categoria', T('fTask'), f.categorias, catName)}${sel('modelo', T('fModel'), f.modelos)}${sel('projeto', T('fProject'), f.projetos, projName)}${sel('peso', T('fWeight'), f.pesos, tierName)}
+      <label class="fl">${T('sort')}<select data-k="ordem">${[['tokens', 'sortTokens'], ['chamadas', 'sortCalls'], ['recente', 'sortRecent'], ['nome', 'sortName']].map(([v, l]) => `<option value="${v}" ${list.ordem === v ? 'selected' : ''}>${T(l)}</option>`).join('')}</select></label>
+      ${active ? `<button class="link" id="clearF">${T('clearFilters')}</button>` : ''}
     </div>
-    ${!L ? '<p class="muted pad">Carregando…</p>' : L.items.length ? convRows(L.items) : '<p class="muted pad">Nenhuma conversa com esses filtros.</p>'}
-    ${L && L.pages > 1 ? `<div class="pager">
-      <button class="btn" data-pg="1" ${L.page <= 1 ? 'disabled' : ''}>«</button>
-      <button class="btn" data-pg="${L.page - 1}" ${L.page <= 1 ? 'disabled' : ''}>‹ Anterior</button>
-      <span>Página <b>${L.page}</b> de ${L.pages}</span>
-      <button class="btn" data-pg="${L.page + 1}" ${L.page >= L.pages ? 'disabled' : ''}>Próxima ›</button>
-      <button class="btn" data-pg="${L.pages}" ${L.page >= L.pages ? 'disabled' : ''}>»</button>
+    ${!Ld ? `<p class="muted pad">${T('loading')}</p>` : Ld.items.length ? convRows(Ld.items) : `<p class="muted pad">${T('noMatch')}</p>`}
+    ${Ld && Ld.pages > 1 ? `<div class="pager">
+      <button class="btn" data-pg="1" ${Ld.page <= 1 ? 'disabled' : ''}>«</button>
+      <button class="btn" data-pg="${Ld.page - 1}" ${Ld.page <= 1 ? 'disabled' : ''}>${T('prev')}</button>
+      <span>${T('pageOf', { p: Ld.page, n: Ld.pages })}</span>
+      <button class="btn" data-pg="${Ld.page + 1}" ${Ld.page >= Ld.pages ? 'disabled' : ''}>${T('next')}</button>
+      <button class="btn" data-pg="${Ld.pages}" ${Ld.page >= Ld.pages ? 'disabled' : ''}>»</button>
     </div>` : ''}
   </section>`;
 }
@@ -216,24 +258,24 @@ function findConv(id) {
 function openConv(id) {
   const c = findConv(id);
   const a = (state.data?.sentAlerts || []).filter((x) => x.conv === id);
-  const title = c?.title || a[0]?.title || '(conversa)';
+  const title = c?.title || a[0]?.title || T('convFallback');
   const row = (k, v) => `<div class="mrow"><span class="muted">${k}</span><b>${v}</b></div>`;
   const html = `<div class="modal-bg" id="mbg"><div class="modal" role="dialog">
-    <div class="sh"><h2>${esc(title)}</h2><button class="btn" id="mclose">Fechar</button></div>
+    <div class="sh"><h2>${esc(title)}</h2><button class="btn" id="mclose">${T('close')}</button></div>
     ${c ? `
-      <p class="muted sm">${esc(c.proj)} · última atividade ${dt(c.last)}</p>
-      ${row('Modelo principal', `<span class="tag ${TIER[c.tier]}">${c.tier}</span> ${esc(c.model)}`)}
-      ${row('Tipo de tarefa', esc(c.cat))}
-      ${row('Complexidade', c.complexity)}
-      ${row('Chamadas ao modelo', c.calls)}
-      ${row('Tokens (total)', fmt(c.tot))}
-      ${row('Sem cache (input + output)', `${fmt(c.i + c.o)} <span class="muted sm">(${fmt(c.i)} in · ${fmt(c.o)} out)</span>`)}
-      ${row('Cache', `${fmt(c.k)} <span class="muted sm">(${pc(c.k / ((c.i + c.k) || 1))} do contexto)</span>`)}
-      ${row('Maior contexto numa chamada', fmt(c.maxCtx))}
-      ${row('Edições de arquivo', `${c.edits}${c.rework >= 6 ? ` <span class="warnc">· um arquivo editado ${c.rework}x</span>` : ''}`)}
-    ` : '<p class="muted">Sem detalhes desta conversa no período selecionado.</p>'}
-    ${a.length ? `<h2 class="mt">Avisos nesta conversa</h2>${a.map((x) => `<div class="alert medio sm">${dt(x.t)} · ${esc(x.text.replace(/\*\*/g, '').replace(/^[🔴🟡]\s*QuotaGuard\s*·\s*/u, ''))}</div>`).join('')}` : ''}
-    <p class="muted sm mt">Para abrir a conversa, procure pelo título na barra lateral, ou pergunte no chat "quanto gastei?": lá os nomes viram links.</p>
+      <p class="muted sm">${esc(T('lastActivity', { proj: projName(c.proj), d: dt(c.last) }))}</p>
+      ${row(T('mainModel'), `<span class="tag ${TIER[c.tier]}">${tierName(c.tier)}</span> ${esc(c.model)}`)}
+      ${row(T('taskType'), esc(catName(c.cat)))}
+      ${row(T('complexity'), T(`cx_${c.complexity}`))}
+      ${row(T('modelCalls'), c.calls)}
+      ${row(T('tokensTotal'), fmt(c.tot))}
+      ${row(T('noCacheRow'), `${fmt(c.i + c.o)} <span class="muted sm">(${fmt(c.i)} in · ${fmt(c.o)} out)</span>`)}
+      ${row(T('cacheRow'), `${fmt(c.k)} <span class="muted sm">${T('cacheOfCtx', { p: pc(c.k / ((c.i + c.k) || 1)) })}</span>`)}
+      ${row(T('maxCtx'), fmt(c.maxCtx))}
+      ${row(T('fileEdits'), `${c.edits}${c.rework >= 6 ? ` <span class="warnc">${T('oneFileEdited', { n: c.rework })}</span>` : ''}`)}
+    ` : `<p class="muted">${T('noDetails')}</p>`}
+    ${a.length ? `<h2 class="mt">${T('alertsInConv')}</h2>${a.map((x) => `<div class="alert medio sm">${dt(x.t)} · ${esc(x.text.replace(/\*\*/g, '').replace(/^[🔴🟡]\s*QuotaGuard\s*·\s*/u, ''))}</div>`).join('')}` : ''}
+    <p class="muted sm mt">${T('howToOpen')}</p>
   </div></div>`;
   document.body.insertAdjacentHTML('beforeend', html);
   const close = () => document.getElementById('mbg')?.remove();
@@ -262,6 +304,21 @@ function bind() {
   const rf = $('#refresh'); if (rf) rf.onclick = () => call('dados', { periodo: state.periodo });
   const h = $('#hist'); if (h) h.onclick = () => call('configurar', { importar_historico: true, periodo: state.periodo });
   const ht = $('#histToggle'); if (ht) ht.onchange = () => call('configurar', { importar_historico: ht.checked, periodo: state.periodo });
+  const ls = $('#langSel'); if (ls) ls.onchange = () => call('configurar', { idioma: ls.value, periodo: state.periodo }).then(() => { if (list.open) loadList(); });
+  const cu = $('#chkUpd'); if (cu) cu.onclick = async () => {
+    state.upd = { checking: true }; render();
+    const r = await direct('atualizar', { acao: 'checar', periodo: state.periodo });
+    state.upd = null;
+    const u = r.data?.update;
+    if (u && !u.available) toast(u.offline ? T('updateOffline') : T('upToDate', { v: u.current }));
+    render();
+  };
+  const du = $('#doUpdate'); if (du) du.onclick = async () => {
+    state.upd = { busy: true }; render();
+    const r = await direct('atualizar', { acao: 'aplicar', periodo: state.periodo });
+    state.upd = r.ok && r.data?.updateResult ? { done: r.data.updateResult.after } : { error: r.error || '?' };
+    render();
+  };
 }
 
 render();

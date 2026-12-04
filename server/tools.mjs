@@ -1,12 +1,19 @@
 // QuotaGuard — ferramentas e regras. Este arquivo (e engine.mjs) é recarregado
 // sozinho quando muda no disco; não precisa reiniciar o Antigravity.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+// Importa sempre a versão do disco (hot reload também para i18n/lang/update).
+const fresh = (f) => import(pathToFileURL(f).href + `?v=${(() => { try { return statSync(f).mtimeMs; } catch { return 0; } })()}`);
 
 export async function createHandler({ DATA, engineUrl, version }) {
-  const { Engine, fmt, pct } = await import(engineUrl);
+  const { Engine, fmt, pct, NO_PROJECT } = await import(engineUrl);
   const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const { t } = await fresh(join(ROOT, 'shared', 'i18n.mjs'));
+  const { resolveLang } = await fresh(join(ROOT, 'shared', 'lang.mjs'));
+  const upd = await fresh(join(ROOT, 'server', 'update.mjs'));
+  const langOf = () => resolveLang(DATA, engine.state.lang || 'auto');
   const engine = new Engine(DATA);
   const APP_URI = 'ui://quotaguard/painel.html';
   const PERIODOS = ['hoje', 'semana', '7d', '30d', 'mes', 'tudo'];
@@ -15,14 +22,14 @@ export async function createHandler({ DATA, engineUrl, version }) {
 
   const periodoSchema = {
     type: 'object',
-    properties: { periodo: { type: 'string', enum: PERIODOS, description: 'hoje | semana (desde segunda) | 7d | 30d | mes | tudo. Padrão: semana.' } },
+    properties: { periodo: { type: 'string', enum: PERIODOS, description: 'hoje (today) | semana (this week, since Monday) | 7d | 30d | mes (this month) | tudo (all). Default: semana.' } },
   };
 
   const TOOLS = [
     {
       name: 'resumo',
       title: 'QuotaGuard',
-      description: 'Mostra o consumo de tokens do Antigravity nesta máquina: total, por modelo, por categoria de tarefa e por projeto, e aponta desperdício (modelo pesado em tarefa leve, conversa inchada, retrabalho). Use quando o usuário perguntar quanto gastou, onde está gastando ou como economizar cota.',
+      description: 'Shows Antigravity token usage on this machine: total, by model, by task category and by project, and points out waste (heavy model on light task, bloated conversation, rework), plus account quota left. Use when the user asks how much they spent, where tokens are going, quota left or how to save quota.',
       inputSchema: periodoSchema,
       _meta: {
         ui: { resourceUri: APP_URI },
@@ -49,48 +56,80 @@ export async function createHandler({ DATA, engineUrl, version }) {
     {
       name: 'configurar',
       description: 'Uso interno do painel QuotaGuard.',
-      inputSchema: { type: 'object', properties: { importar_historico: { type: 'boolean' } } },
+      inputSchema: { type: 'object', properties: { importar_historico: { type: 'boolean' }, idioma: { type: 'string', enum: ['auto', 'en', 'pt'] } } },
+      _meta: { ui: { resourceUri: APP_URI, visibility: ['app'] } },
+    },
+    {
+      name: 'atualizar',
+      description: 'Uso interno do painel QuotaGuard (checar/aplicar atualização).',
+      inputSchema: { type: 'object', properties: { acao: { type: 'string', enum: ['checar', 'aplicar'] } } },
       _meta: { ui: { resourceUri: APP_URI, visibility: ['app'] } },
     },
   ];
 
-  function textSummary(r) {
-    const t = r.totals;
+  function textSummary(r, L) {
+    const T = (k, v) => t(L, k, v);
+    const tot = r.totals;
+    const when = (iso) => new Date(iso).toLocaleString(T('locale'));
+    const name = (x) => x === NO_PROJECT ? T('noProject') : x;
     const lines = [
-      `QuotaGuard — período "${r.periodo}" (desde ${r.from ? new Date(r.from).toLocaleString('pt-BR') : 'o início'}; monitorando desde ${new Date(r.installedAt).toLocaleString('pt-BR')}${r.importHistory ? ', histórico anterior incluído' : ''}).`,
-      `Total: ${fmt(t.tot)} tokens (${fmt(t.input)} input, ${fmt(t.cache)} cache, ${fmt(t.output)} output) em ${t.convs} conversas e ${t.calls} chamadas. Cache: ${pct(t.cache, t.input + t.cache)}.`,
-      `Por modelo: ${r.byModel.slice(0, 5).map((m) => `${m.name} [${m.tier}] ${fmt(m.tot)} (${Math.round(m.pct * 100)}%)`).join('; ') || '—'}.`,
-      `Por categoria: ${r.byCategory.slice(0, 6).map((m) => `${m.name} ${fmt(m.tot)} (${Math.round(m.pct * 100)}%)`).join('; ') || '—'}.`,
-      `Desperdício: pesado em tarefa leve ${r.waste.heavyOnLight.convs} conv (${fmt(r.waste.heavyOnLight.tot)}); conversas inchadas ${r.waste.bloated.convs} (${fmt(r.waste.bloated.tot)}); retrabalho ${r.waste.rework.convs} conv.`,
+      T('ai_head', { p: T(`p_${r.periodo}`), from: r.from ? when(r.from) : T('ai_start'), inst: when(r.installedAt), hist: r.importHistory ? T('ai_hist') : '' }),
+      T('ai_total', { tot: fmt(tot.tot), i: fmt(tot.input), k: fmt(tot.cache), o: fmt(tot.output), convs: tot.convs, calls: tot.calls, cache: pct(tot.cache, tot.input + tot.cache) }),
+      T('ai_byModel', { x: r.byModel.slice(0, 5).map((m) => `${m.name} [${T(`tier_${m.tier}`)}] ${fmt(m.tot)} (${Math.round(m.pct * 100)}%)`).join('; ') || '—' }),
+      T('ai_byCat', { x: r.byCategory.slice(0, 6).map((m) => `${T(`cat_${m.name}`)} ${fmt(m.tot)} (${Math.round(m.pct * 100)}%)`).join('; ') || '—' }),
+      T('ai_waste', { hl: r.waste.heavyOnLight.convs, hlt: fmt(r.waste.heavyOnLight.tot), b: r.waste.bloated.convs, bt: fmt(r.waste.bloated.tot), r: r.waste.rework.convs }),
     ];
-    const link = (title, id) => id ? `[${String(title).replace(/[\[\]]/g, '')}](conversation://${id})` : title;
-    if (r.alerts.length) lines.push('Alertas:', ...r.alerts.slice(0, 6).map((a) => `- ${a.title ? `${link(a.title, a.conv)}: ` : ''}${a.text}`));
-    if (r.top.length) lines.push('Top conversas:', ...r.top.slice(0, 5).map((c) => `- ${link(c.title, c.id)} · ${fmt(c.tot)} · ${c.model} · ${c.cat}`));
-    lines.push('O painel visual já está aberto para o usuário; responda em poucas linhas, sem repetir todos os números. Ao citar uma conversa, use o link markdown exatamente como acima (conversation://...), para o usuário poder clicar.');
+    if (r.quota?.groups?.length) {
+      lines.push(r.quota.groups.map((g) => `${g.name}: ${g.buckets.map((b) => `${T(`w_${b.window}`)} ${b.remaining == null ? '—' : T('left', { p: Math.round(b.remaining * 100) })}`).join(', ')}`).join(' | '));
+    }
+    const link = (title, id) => { const x = title || T('untitled'); return id ? `[${String(x).replace(/[\[\]]/g, '')}](conversation://${id})` : x; };
+    if (r.alerts.length) lines.push(T('ai_alerts'), ...r.alerts.slice(0, 6).map((a) => `- ${a.conv ? `${link(a.title, a.conv)}: ` : ''}${T(`alert_${a.kind}`, a.vars)}`));
+    if (r.top.length) lines.push(T('ai_top'), ...r.top.slice(0, 5).map((c) => `- ${link(c.title, c.id)} · ${fmt(c.tot)} · ${c.model} · ${T(`cat_${c.cat}`)}`));
+    lines.push(T('ai_tail'));
     return lines.join('\n');
+  }
+
+  // Relatório + idioma resolvido + estado de atualização (tudo que o painel precisa).
+  async function full(periodo) {
+    const r = await engine.report(periodo);
+    r.lang = langOf();
+    r.update = upd.status(DATA, ROOT);
+    return r;
   }
 
   async function callTool(name, args = {}) {
     const periodo = PERIODOS.includes(args.periodo) ? args.periodo : 'semana';
     if (name === 'configurar') {
       if (typeof args.importar_historico === 'boolean') engine.setImportHistory(args.importar_historico);
-      const r = await engine.report(periodo);
-      return { content: [{ type: 'text', text: 'ok' }], structuredContent: r };
+      if (typeof args.idioma === 'string') engine.setLang(args.idioma);
+      return { content: [{ type: 'text', text: 'ok' }], structuredContent: await full(periodo) };
+    }
+    if (name === 'atualizar') {
+      if (args.acao === 'aplicar') {
+        const res = await upd.apply(DATA, ROOT);
+        if (res.restart) setTimeout(() => process.exit(0), 1500);
+        const r = await full(periodo);
+        r.updateResult = res;
+        return { content: [{ type: 'text', text: 'ok' }], structuredContent: r };
+      }
+      await upd.checkNow(DATA);
+      return { content: [{ type: 'text', text: 'ok' }], structuredContent: await full(periodo) };
     }
     if (name === 'conversas') {
       const r = await engine.conversations({ ...args, periodo });
+      r.lang = langOf();
       return { content: [{ type: 'text', text: 'ok' }], structuredContent: r };
     }
     if (name === 'resumo' || name === 'dados') {
-      const r = await engine.report(periodo);
-      return { content: [{ type: 'text', text: name === 'resumo' ? textSummary(r) : 'ok' }], structuredContent: r };
+      const r = await full(periodo);
+      return { content: [{ type: 'text', text: name === 'resumo' ? textSummary(r, r.lang) : 'ok' }], structuredContent: r };
     }
     throw Object.assign(new Error(`ferramenta desconhecida: ${name}`), { code: -32602 });
   }
 
   function appHtml() {
     const p = process.env.QUOTAGUARD_APP_HTML || join(ROOT, 'dist', 'painel.html');
-    return existsSync(p) ? readFileSync(p, 'utf-8') : '<!doctype html><p>painel não compilado (rode npm run build)</p>';
+    return existsSync(p) ? readFileSync(p, 'utf-8') : '<!doctype html><p>panel not built (run npm run build)</p>';
   }
 
   async function handle(msg) {
@@ -101,7 +140,7 @@ export async function createHandler({ DATA, engineUrl, version }) {
           protocolVersion: params.protocolVersion || '2025-06-18',
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false }, extensions: { 'io.modelcontextprotocol/ui': {} } },
           serverInfo: { name: 'quotaguard', title: 'QuotaGuard', version },
-          instructions: 'QuotaGuard mede o consumo de tokens do Antigravity nesta máquina. Chame `resumo` quando o usuário perguntar sobre gasto, cota, tokens ou desperdício.',
+          instructions: 'QuotaGuard measures Antigravity token usage on this machine. Call `resumo` when the user asks about spending, quota, tokens or waste.',
         };
       case 'ping': return {};
       case 'tools/list': return { tools: TOOLS };

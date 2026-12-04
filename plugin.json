@@ -1,15 +1,15 @@
 {
   "name": "quotaguard",
   "displayName": "QuotaGuard",
-  "version": "0.1.1",
-  "description": "Mostra onde seus tokens estão indo no Antigravity: consumo por modelo, tipo de tarefa e projeto, e aponta desperdício (modelo pesado em tarefa leve, conversa inchada, retrabalho). Tudo local; só números são lidos.",
+  "version": "0.2.0",
+  "description": "See where your Antigravity tokens go: by model, task and project, waste alerts and account quota.",
   "author": {
     "name": "Wcode"
   },
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Quanto eu gastei de tokens essa semana?",
-    "Onde estou desperdiçando cota?",
-    "Quais conversas mais consumiram hoje?"
+    "How many tokens did I use this week?",
+    "Where am I wasting quota?",
+    "Which conversations used the most today?"
   ]
 }

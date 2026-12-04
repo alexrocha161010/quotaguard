@@ -4,6 +4,12 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFile } from 'node:child_process';
+import { statSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const SHARED = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'shared');
+const fresh = (f) => import(pathToFileURL(join(SHARED, f)).href + `?v=${(() => { try { return statSync(join(SHARED, f)).mtimeMs; } catch { return 0; } })()}`);
 
 function modelsFrom(desc = '') {
   const m = String(desc).match(/Models within this group:\s*(.+?)(?:\.\s|\.$|$)/i);
@@ -26,7 +32,7 @@ export async function tick({ rpc, DATA, log }) {
   }));
   if (!groups.length) { log('resposta sem grupos'); return; }
   const snap = { t: new Date().toISOString(), groups };
-  try { notifyLow(groups, DATA, log); } catch (e) { log(`notificação: ${e?.message || e}`); }
+  try { await notifyLow(groups, DATA, log); } catch (e) { log(`notificação: ${e?.message || e}`); }
   const latestFile = join(DATA, 'quota_latest.json');
   const prev = existsSync(latestFile) ? readFileSync(latestFile, 'utf-8') : '';
   writeFileSync(latestFile, JSON.stringify(snap));
@@ -70,7 +76,10 @@ export async function planTick({ rpc, DATA, log }) {
 // Notificação do sistema quando a cota de um grupo cai a 25% / 10%.
 // Uma vez por ciclo (grupo + janela + renovação + limite). Texto vai por argumento/env, nunca por shell.
 const SHORT = { 'Gemini Models': 'Gemini', 'Claude and GPT models': 'Claude/GPT' };
-function notifyLow(groups, DATA, log) {
+async function notifyLow(groups, DATA, log) {
+  const { t } = await fresh('i18n.mjs');
+  const { resolveLang } = await fresh('lang.mjs');
+  const L = resolveLang(DATA);
   const f = join(DATA, 'notify_sent.json');
   let sent = [];
   try { sent = JSON.parse(readFileSync(f, 'utf-8')); } catch {}
@@ -82,9 +91,9 @@ function notifyLow(groups, DATA, log) {
     const key = `${g.name}|${b.window}|${b.reset}|${thr}`;
     if (sent.includes(key)) continue;
     sent.push(key);
-    const jan = b.window === 'weekly' ? 'semanal' : b.window === '5h' ? 'de 5h' : b.window;
-    const when = new Date(b.reset).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    out.push(`${SHORT[g.name] || g.name}: cota ${jan} com ${Math.round(b.remaining * 100)}% restante · renova ${when}`);
+    const win = ['weekly', '5h'].includes(b.window) ? t(L, `nw_${b.window}`) : b.window;
+    const when = new Date(b.reset).toLocaleString(t(L, 'locale'), { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    out.push(t(L, 'notify_low', { group: SHORT[g.name] || g.name, win, p: Math.round(b.remaining * 100), when }));
   }
   if (!out.length) return;
   writeFileSync(f, JSON.stringify(sent.slice(-200)));

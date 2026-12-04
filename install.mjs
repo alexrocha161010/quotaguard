@@ -52,7 +52,7 @@ function isLink(p) { try { return lstatSync(p).isSymbolicLink(); } catch { retur
 //    o plugin em execução recarrega o código novo sozinho.
 if (!DEV) {
   mkdirSync(APP, { recursive: true });
-  for (const item of ['plugin.json', 'package.json', 'README.md', 'install.mjs', 'assets', 'dist', 'server', 'sidecars']) {
+  for (const item of ['plugin.json', 'package.json', 'README.md', 'README.pt-BR.md', 'AGENTS.md', 'install.mjs', 'assets', 'dist', 'server', 'shared', 'sidecars']) {
     const from = join(ROOT, item);
     if (existsSync(from)) cpSync(from, join(APP, item), { recursive: true, force: true, filter: (f) => !/node_modules|\.git([\\/]|$)/.test(f.slice(ROOT.length)) });
   }

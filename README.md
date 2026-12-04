@@ -1,57 +1,68 @@
 # QuotaGuard
 
-Plugin para o **Antigravity** que mostra para onde estão indo seus tokens e avisa antes de a cota acabar.
+**English** · [Português](README.pt-BR.md)
 
-- **Painel** com tokens por período, modelo, tipo de tarefa, projeto e conversa (com filtros e paginação).
-- **Modelo pesado em tarefa leve**, conversas inchadas, retrabalho no mesmo arquivo, cache baixo.
-- **Cota da conta** (semanal e 5h, por grupo de modelos) e quanto **esta máquina** usou em cada ciclo.
-- **Avisos** dentro da conversa (não gastam tokens) e **notificação do sistema** quando a cota cai para 25% e 10%.
-- **Plano** da conta (ex.: Google AI Ultra).
+An **Antigravity** plugin that shows where your tokens go and warns you before your quota runs out.
 
-Tudo roda na sua máquina. O plugin lê só números do histórico (tokens, modelo, horário, tipo de ferramenta);
-nada do texto das conversas é guardado ou enviado para fora.
+- **Dashboard**: tokens by period, model, task type, project and conversation, with filters and pagination.
+- **Waste detection**: heavy models on light tasks, bloated conversations, rework on the same file, low cache.
+- **Account quota**: weekly and 5-hour quota per model group, plus how much **this machine** used in each cycle.
+- **Alerts** inside the conversation (they cost no tokens) and a **system notification** when quota drops to 25% and 10%.
+- **Plan** of the signed-in account (e.g. Google AI Ultra).
+- **One-click updates** from the dashboard.
+- English and Portuguese, following your system language (you can change it in the dashboard footer).
 
-## Instalar
+Everything runs on your machine. The plugin only reads numbers from your history (tokens, model, time, tool type).
+Conversation text is never stored or sent anywhere.
 
-> **Mais fácil:** cole o link deste repositório no seu assistente de IA (Antigravity, Claude, ChatGPT…) e peça
-> "instala isso pra mim". O roteiro para a IA está em [AGENTS.md](AGENTS.md).
+## Install
+
+> **Easiest:** paste this repository's link into your AI assistant (Antigravity, Claude, ChatGPT…) and ask it to
+> "install this for me". The guide for the AI is in [AGENTS.md](AGENTS.md).
 >
-> **Para assistentes de IA:** siga [AGENTS.md](AGENTS.md). Resumo: confira `node -v` (≥ 22.13), rode
-> `npx -y github:alexrocha161010/quotaguard` e oriente o usuário a ativar o plugin em **Plugins → QuotaGuard**.
+> **For AI assistants:** follow [AGENTS.md](AGENTS.md). Summary: check `node -v` (≥ 22.13), run
+> `npx -y github:alexrocha161010/quotaguard`, then tell the user to enable the plugin under **Plugins → QuotaGuard**.
 
-
-Requisitos: Antigravity e [Node.js](https://nodejs.org) 22.13 ou mais novo. Funciona em macOS, Windows e Linux.
+Requirements: Antigravity and [Node.js](https://nodejs.org) 22.13 or newer. Works on macOS, Windows and Linux.
 
 ```bash
 npx github:alexrocha161010/quotaguard
 ```
 
-Depois, no Antigravity: **Plugins → QuotaGuard** (ative se estiver desligado) e abra o painel **QuotaGuard** na barra lateral.
+Then, in Antigravity: **Plugins → QuotaGuard** (enable it if it is off) and open the **QuotaGuard** panel in the sidebar.
 
-## Atualizar
+## Update
 
-Rode o mesmo comando de novo. O código novo é recarregado sozinho; não precisa reiniciar o Antigravity.
+When a new version is out, the dashboard shows an **Update** button. You can also run the install command again.
+New code loads on its own; if the dashboard asks, close and reopen it.
 
-## Remover
+## Uninstall
 
 ```bash
 npx github:alexrocha161010/quotaguard --remove
 ```
 
-Não use o botão **Remove** do Antigravity: ele não limpa a instalação.
-Seus dados ficam em `~/.gemini/antigravity/plugin_data/quotaguard` (apague a pasta se quiser zerar).
+Don't use Antigravity's **Remove** button: it doesn't clean up the install.
+Your data stays in `~/.gemini/antigravity/plugin_data/quotaguard` (delete that folder to start over).
 
-## Limitações
+## Network
 
-- A cota e o plano são lidos de uma API local não documentada do Antigravity; pode mudar sem aviso.
-- A cota é da **conta inteira**. Se várias pessoas usam a mesma conta, o painel mostra só a parte desta máquina.
-- Abrir uma conversa a partir do painel não é permitido pelo Antigravity; o painel mostra os detalhes no lugar.
+The plugin only goes online to check for updates: it reads this repository's public `plugin.json` at most every 6 hours,
+and downloads the new version only when you click **Update**. Nothing from your machine is sent.
 
-## Desenvolvimento
+## Limitations
+
+- Quota and plan come from an undocumented local Antigravity API; it may change without notice.
+- Quota belongs to the **whole account**. If several people share the account, the dashboard shows only this machine's share.
+- Antigravity doesn't let the dashboard open a conversation; it shows the details in place instead.
+
+## Development
 
 ```bash
 git clone https://github.com/alexrocha161010/quotaguard.git && cd quotaguard
 npm install
-npm run build        # gera dist/painel.html
-node install.mjs     # liga esta pasta no Antigravity (edições valem na hora)
+npm run build        # builds dist/painel.html
+node install.mjs     # links this folder into Antigravity (edits apply right away)
 ```
+
+Translations live in [`shared/i18n.mjs`](shared/i18n.mjs). To add a language, copy the `en` block, translate it and add it to `LANGS`.

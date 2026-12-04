@@ -10,6 +10,7 @@ import { homedir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 
 const ENGINE_VERSION = 2;
+export const NO_PROJECT = '__none__'; // conversa sem pasta de projeto
 const KEEP_DAYS = 60; // detalhe por etapa; mais antigo vira resumo diário // suba quando mudar a forma de classificar eventos
 const READONLY_CMD = /^\s*(grep|rg|find|ls|cat|head|tail|wc|sed\s+-n|awk|tree|git\s+(log|show|diff|status|grep))\b/;
 const BUILD_CMD = /\b(npm|npx|pnpm|yarn|node|esbuild|tsc|vite|flutter|dart|xcodebuild|gradle|pod|make|pytest|jest|vitest)\b/;
@@ -102,6 +103,7 @@ export class Engine {
   saveState() { writeFileSync(this.stateFile, JSON.stringify(this.state, null, 1)); }
 
   setImportHistory(v) { this.state.import_history = !!v; this.saveState(); }
+  setLang(v) { this.state.lang = ['auto', 'en', 'pt'].includes(v) ? v : 'auto'; this.saveState(); }
 
   // ---------- coleta incremental ----------
   scan() {
@@ -166,7 +168,7 @@ export class Engine {
           const m = ws.match(/file:\/\/[^"',\]\s]+/);
           if (m) proj = basename(decodeURIComponent(m[0].replace(/\/$/, '')));
         } catch {}
-        this.meta.set(r.conversation_id, { title: r.title || '', proj: proj || 'sem projeto', sub: !!r.parent_conversation_id });
+        this.meta.set(r.conversation_id, { title: r.title || '', proj: proj || '', sub: !!r.parent_conversation_id });
       }
       con.close();
     } catch { /* sem sqlite: segue sem títulos */ }
@@ -216,11 +218,11 @@ export class Engine {
       const model = Object.entries(c.models).sort((a, b) => b[1] - a[1])[0][0];
       const edits = c.tools.edit || 0;
       const nFiles = Object.keys(c.files).length;
-      const complexity = (edits >= 8 || nFiles >= 4 || c.calls >= 40) ? 'Pesada'
-        : (edits >= 2 || c.calls >= 12 || (edits >= 1 && c.o >= 3000)) ? 'Média' : 'Leve';
+      const complexity = (edits >= 8 || nFiles >= 4 || c.calls >= 40) ? 'heavy'
+        : (edits >= 2 || c.calls >= 12 || (edits >= 1 && c.o >= 3000)) ? 'medium' : 'light';
       const m = this.meta.get(cid) || {};
       const r = {
-        id: cid, title: m.title || '(sem título)', proj: m.proj || 'sem projeto', sub: !!m.sub,
+        id: cid, title: m.title || '', proj: m.proj || '', sub: !!m.sub,
         model, tier: tierOf(model), cat: categoryOf(c.tools, c.exts), complexity,
         calls: c.calls, edits, tot, i: c.i, o: c.o, k: c.k, maxCtx: c.maxCtx,
         rework: nFiles ? Math.max(...Object.values(c.files)) : 0, last: c.last,
@@ -232,28 +234,28 @@ export class Engine {
         byTier[tierOf(mm)] = (byTier[tierOf(mm)] || 0) + v;
       }
       byCat[r.cat] = (byCat[r.cat] || 0) + tot;
-      byProj[r.proj] = (byProj[r.proj] || 0) + tot;
+      byProj[r.proj || NO_PROJECT] = (byProj[r.proj || NO_PROJECT] || 0) + tot;
     }
 
     const sum = (a) => a.reduce((s, r) => s + r.tot, 0);
-    const heavyOnLight = rows.filter((r) => r.tier === 'Pesado' && r.complexity === 'Leve');
+    const heavyOnLight = rows.filter((r) => r.tier === 'heavy' && r.complexity === 'light');
     const bloated = rows.filter((r) => r.maxCtx >= 150_000 || r.calls >= 80);
     const rework = rows.filter((r) => r.rework >= 6);
     const alerts = [];
     for (const r of bloated.sort((a, b) => b.tot - a.tot).slice(0, 5)) {
       alerts.push({ kind: 'inchada', level: 'alto', conv: r.id, title: r.title, tot: r.tot,
-        text: `Conversa inchada: contexto chegou a ${fmt(r.maxCtx)} em ${r.calls} chamadas (${pct(r.tot, T)} do período). Abrir uma conversa nova teria saído mais barato.` });
+        vars: { ctx: fmt(r.maxCtx), calls: r.calls, share: pct(r.tot, T) } });
     }
     for (const r of heavyOnLight.sort((a, b) => b.tot - a.tot).slice(0, 5)) {
       alerts.push({ kind: 'pesado_leve', level: 'medio', conv: r.id, title: r.title, tot: r.tot,
-        text: `Modelo pesado (${r.model}) numa tarefa leve (${r.calls} chamadas, ${r.edits} edições). Um modelo médio resolveria.` });
+        vars: { model: r.model, calls: r.calls, edits: r.edits } });
     }
     for (const r of rework.sort((a, b) => b.rework - a.rework).slice(0, 5)) {
       alerts.push({ kind: 'retrabalho', level: 'medio', conv: r.id, title: r.title, tot: r.tot,
-        text: `Retrabalho: o mesmo arquivo foi editado ${r.rework}x nessa conversa.` });
+        vars: { n: r.rework } });
     }
     if (I + K > 0 && K / (I + K) < 0.5 && T > 1e6) {
-      alerts.push({ kind: 'cache', level: 'baixo', text: `Só ${pct(K, I + K)} do contexto veio de cache. Conversas curtas e trocas de modelo no meio derrubam o cache.` });
+      alerts.push({ kind: 'cache', level: 'baixo', vars: { share: pct(K, I + K) } });
     }
 
     // avisos que o hook mostrou durante as conversas
@@ -262,7 +264,7 @@ export class Engine {
     if (existsSync(af)) {
       for (const line of readFileSync(af, 'utf-8').split('\n')) {
         if (!line) continue;
-        try { const a = JSON.parse(line); if (a.t >= from) sent.push({ ...a, title: (this.meta.get(a.conv) || {}).title || '(sem título)' }); } catch {}
+        try { const a = JSON.parse(line); if (a.t >= from) sent.push({ ...a, title: (this.meta.get(a.conv) || {}).title || '' }); } catch {}
       }
     }
 
@@ -293,6 +295,7 @@ export class Engine {
     const toList = (o) => Object.entries(o).map(([name, v]) => ({ name, tot: v, pct: T ? v / T : 0 })).sort((a, b) => b.tot - a.tot);
     return {
       periodo, from, installedAt: this.state.installed_at, importHistory: this.state.import_history,
+      langChoice: this.state.lang || 'auto',
       plan: readPlan(this.dataDir),
       generatedAt: new Date().toISOString(),
       totals: { tot: T, input: I, output: O, cache: K, calls, convs: rows.length, cacheRatio: I + K ? K / (I + K) : 0 },
@@ -318,7 +321,7 @@ const ORDENS = {
   tokens: (a, b) => b.tot - a.tot,
   chamadas: (a, b) => b.calls - a.calls || b.tot - a.tot,
   recente: (a, b) => (b.last || '').localeCompare(a.last || ''),
-  nome: (a, b) => a.title.localeCompare(b.title, 'pt-BR'),
+  nome: (a, b) => a.title.localeCompare(b.title),
 };
 
 Engine.prototype.conversations = async function conversations(args = {}) {
@@ -326,11 +329,11 @@ Engine.prototype.conversations = async function conversations(args = {}) {
   const size = Math.min(100, Math.max(5, Number(args.tamanho) || 20));
   const r = await this.report(periodo, { allRows: true });
   const all = r.rows || [];
-  const uniq = (a) => [...new Set(a.filter(Boolean))].sort((x, y) => x.localeCompare(y, 'pt-BR'));
-  const facets = { categorias: uniq(all.map((x) => x.cat)), modelos: uniq(all.map((x) => x.model)), projetos: uniq(all.map((x) => x.proj)), pesos: ['Leve', 'Médio', 'Pesado'] };
+  const uniq = (a) => [...new Set(a.filter(Boolean))].sort((x, y) => x.localeCompare(y));
+  const facets = { categorias: uniq(all.map((x) => x.cat)), modelos: uniq(all.map((x) => x.model)), projetos: uniq(all.map((x) => x.proj || NO_PROJECT)), pesos: ['light', 'medium', 'heavy'] };
   const q = String(busca).trim().toLowerCase();
   let rows = all.filter((x) => (!categoria || x.cat === categoria) && (!modelo || x.model === modelo)
-    && (!projeto || x.proj === projeto) && (!peso || x.tier === peso) && (!q || x.title.toLowerCase().includes(q)));
+    && (!projeto || (x.proj || NO_PROJECT) === projeto) && (!peso || x.tier === peso) && (!q || x.title.toLowerCase().includes(q)));
   rows = rows.sort(ORDENS[ordem] || ORDENS.tokens);
   const total = rows.length;
   const pages = Math.max(1, Math.ceil(total / size));
@@ -388,9 +391,9 @@ function toEvent(conv, d) {
 // Peso pelo nível de esforço que vem no nome do modelo (low/medium/high/xhigh).
 export function tierOf(m) {
   m = String(m).toLowerCase();
-  if (/-(x?high)$/.test(m)) return 'Pesado';
-  if (/-low$/.test(m) || /flash|haiku/.test(m)) return 'Leve';
-  return 'Médio';
+  if (/-(x?high)$/.test(m)) return 'heavy';
+  if (/-low$/.test(m) || /flash|haiku/.test(m)) return 'light';
+  return 'medium';
 }
 
 // "gemini-4-hydrogen-medium" / "Gemini 4 Hydrogen" / "Claude Opus 5.5" → "gemini 4 hydrogen" / "claude opus 5 5"
@@ -417,26 +420,26 @@ export function groupOf(quota, model) {
 
 function categoryOf(t, x) {
   const edits = t.edit || 0, sql = (t.sql || 0) + (x['.sql'] || 0);
-  if (sql && sql >= edits) return 'SQL / Banco';
+  if (sql && sql >= edits) return 'sql';
   if (edits) {
     const dart = x['.dart'] || 0;
     const web = (x['.ts'] || 0) + (x['.tsx'] || 0) + (x['.js'] || 0) + (x['.jsx'] || 0) + (x['.css'] || 0) + (x['.html'] || 0);
     const docs = (x['.md'] || 0) + (x['.txt'] || 0);
-    if (dart && dart >= web) return 'Código Mobile';
-    if (web) return 'Código Web';
-    if (docs >= edits / 2) return 'Docs / Texto';
-    return 'Código (outro)';
+    if (dart && dart >= web) return 'mobile';
+    if (web) return 'web';
+    if (docs >= edits / 2) return 'docs';
+    return 'code';
   }
-  if ((t.mobilecmd || 0) + (t.cmd || 0) > (t.read || 0)) return 'Build / Debug';
-  if (t.web) return 'Pesquisa Web';
-  if (t.read) return 'Investigação';
-  return 'Chat / Dúvida';
+  if ((t.mobilecmd || 0) + (t.cmd || 0) > (t.read || 0)) return 'build';
+  if (t.web) return 'research';
+  if (t.read) return 'investigation';
+  return 'chat';
 }
 
 // Até 31 dias: um ponto por dia. Mais que isso: um ponto por semana (segunda-feira).
 function groupDays(byDay) {
   const days = Object.entries(byDay).sort();
-  if (days.length <= 31) return days.map(([day, tot]) => ({ day, tot, label: `${day.slice(8)}/${day.slice(5, 7)}` }));
+  if (days.length <= 31) return days.map(([day, tot]) => ({ day, tot }));
   const weeks = {};
   for (const [day, tot] of days) {
     const d = new Date(`${day}T12:00:00`);
@@ -444,7 +447,7 @@ function groupDays(byDay) {
     const k = localDay(d.toISOString());
     weeks[k] = (weeks[k] || 0) + tot;
   }
-  return Object.entries(weeks).sort().map(([day, tot]) => ({ day, tot, label: `sem ${day.slice(8)}/${day.slice(5, 7)}`, week: true }));
+  return Object.entries(weeks).sort().map(([day, tot]) => ({ day, tot, week: true }));
 }
 
 function periodStart(p) {
