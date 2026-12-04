@@ -1,0 +1,8 @@
+{
+  "command": "node",
+  "args": ["main.mjs"],
+  "restart_policy": "always",
+  "display_name": "QuotaGuard — cota",
+  "description": "Lê periodicamente a % de cota do Antigravity (Gemini e Claude/GPT) para o QuotaGuard.",
+  "has_web_ui": false
+}

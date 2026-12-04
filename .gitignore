@@ -1,0 +1,6 @@
+node_modules/
+# gerados pelo install.mjs (caminho do Node desta máquina)
+mcp_config.json
+hooks.json
+.DS_Store
+*.log

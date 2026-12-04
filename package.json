@@ -1,0 +1,22 @@
+{
+  "name": "quotaguard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node app/build.mjs",
+    "install-plugin": "node install.mjs"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "esbuild": "0.28.2"
+  },
+  "description": "Plugin para o Antigravity: para onde vão seus tokens e alertas de cota.",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/alexrocha161010/quotaguard.git"
+  }
+}
