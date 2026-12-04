@@ -7,8 +7,9 @@
 // Copies the plugin into a real folder, ~/.gemini/config/plugins/quotaguard (the layout
 // Antigravity documents: it discovers the folder by itself, no restart). Updates overwrite
 // files in place, so the folder never disappears and the plugin keeps its on/off state.
-// When run from an Antigravity terminal (an AI agent installing it), it also asks Antigravity
-// to reload the plugin's server and checks that the plugin is loaded and enabled.
+// When run from an Antigravity terminal (an AI agent installing it), it also checks with
+// Antigravity (read-only) that the plugin is loaded and enabled. It never forces a reload:
+// Antigravity picks the folder up by itself, and forcing it dropped the sidebar icon.
 import {
   cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
@@ -114,7 +115,6 @@ async function pluginState() {
 async function confirmInAntigravity() {
   if (!LS || !CSRF) { say(M.manual); return; }
   say(M.checking);
-  try { await ls('RefreshMcpServers', { serverName: 'quotaguard_guard' }); } catch {}
   let st = 'missing';
   for (let i = 0; i < 10; i++) {
     try { st = await pluginState(); } catch { st = 'unknown'; break; }
