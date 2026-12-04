@@ -21,7 +21,8 @@ let state = { periodo: 'semana', data: null, loading: false, expand: {}, upd: nu
 // lista completa de conversas (paginada no servidor)
 const LIST0 = { open: false, pagina: 1, tamanho: 20, categoria: '', modelo: '', projeto: '', peso: '', ordem: 'tokens', busca: '' };
 let list = { ...LIST0, data: null, loading: false };
-const app = new App({ name: 'QuotaGuard', version: '0.3.4' }, {});
+const EYE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>';
+const app = new App({ name: 'QuotaGuard', version: '0.3.5' }, {});
 
 function theme(ctx) {
   if (ctx?.theme) applyDocumentTheme(ctx.theme);
@@ -182,7 +183,7 @@ function render() {
     ${d.alerts.length ? `<section class="card"><h2>${T('savings')}</h2>${d.alerts.map((a) => `
       <div class="alert ${a.level}">${a.title || a.conv ? `<b>${esc(titleOf(a.title))}</b> — ` : ''}${esc(T(`alert_${a.kind}`, a.vars))}</div>`).join('')}</section>` : (empty ? '' : `<section class="card"><h2>${T('savings')}</h2><p class="muted">${T('nothingUnusual')}</p></section>`)}
     ${d.sentAlerts?.length ? `<section class="card"><h2>${T('alertsShown')}</h2>${d.sentAlerts.map((a) => `
-      <div class="alert ${a.kind === 'ctx300' ? 'alto' : 'medio'}"><span class="muted sm">${a.conv ? `<button class="eye" data-conv="${esc(a.conv)}" title="${esc(T('seeDetails'))}">👁</button> ` : ''}${dt(a.t)} · ${esc(titleOf(a.title))}</span><br>${esc(a.text.replace(/\*\*/g, '').replace(/^[🔴🟡]\s*QuotaGuard\s*·\s*/u, ''))}</div>`).join('')}</section>` : ''}
+      <div class="alert ${a.kind === 'ctx300' ? 'alto' : 'medio'}"><span class="muted sm">${a.conv ? `<button class="eye" data-conv="${esc(a.conv)}" title="${esc(T('seeDetails'))}">${EYE}</button> ` : ''}${dt(a.t)} · ${esc(titleOf(a.title))}</span><br>${esc(a.text.replace(/\*\*/g, '').replace(/^[🔴🟡]\s*QuotaGuard\s*·\s*/u, ''))}</div>`).join('')}</section>` : ''}
     <section class="grid">
       <div class="card"><h2>${T('byModel')}</h2>${bars(d.byModel, { key: 'model', filter: 'modelo' })}</div>
       <div class="card"><h2>${T('byTask')}</h2>${bars(d.byCategory, { key: 'cat', filter: 'categoria', label: catName })}</div>
@@ -210,7 +211,7 @@ function convRows(items) {
   return `<div class="tw"><table>
     <thead><tr><th>${T('c_conv')}</th><th>${T('c_model')}</th><th>${T('c_task')}</th><th>${T('c_complexity')}</th><th class="r">${T('c_calls')}</th><th class="r">${T('c_tokens')}</th></tr></thead>
     <tbody>${items.map((c) => `<tr>
-      <td><div class="tt"><button class="eye" data-conv="${esc(c.id)}" title="${esc(T('seeDetails'))}">👁</button> ${esc(titleOf(c.title))}</div><div class="muted sm">${esc(projName(c.proj))} · ${dt(c.last)}</div></td>
+      <td><div class="tt"><button class="eye" data-conv="${esc(c.id)}" title="${esc(T('seeDetails'))}">${EYE}</button> ${esc(titleOf(c.title))}</div><div class="muted sm">${esc(projName(c.proj))} · ${dt(c.last)}</div></td>
       <td><span class="tag ${TIER[c.tier]}">${tierName(c.tier)}</span> <span class="sm">${esc(c.model)}</span></td>
       <td>${esc(catName(c.cat))}</td><td>${T(`cx_${c.complexity}`)}</td>
       <td class="r">${c.calls}</td><td class="r"><b>${fmt(c.tot)}</b></td></tr>`).join('')}</tbody></table></div>`;
@@ -247,7 +248,7 @@ function listSection() {
   </section>`;
 }
 
-// O Antigravity não deixa o painel navegar até uma conversa; o 👁 mostra os detalhes aqui.
+// O Antigravity não deixa o painel navegar até uma conversa; o ícone de olho mostra os detalhes aqui.
 function findConv(id) {
   const pools = [state.data?.top || [], list.data?.items || []];
   for (const p of pools) { const c = p.find((x) => x.id === id); if (c) return c; }

@@ -71,8 +71,8 @@
   b.warn { background: none; color: var(--pesado); }
   .qfill.crit { background: #d93c3c; }
   b.crit { color: #d93c3c; }
-  button.eye { border: 0; background: none; cursor: pointer; padding: 0 2px; font-size: 13px; opacity: .75; }
-  button.eye:hover { opacity: 1; }
+  button.eye { border: 0; background: none; cursor: pointer; padding: 2px; margin-right: 2px; color: inherit; opacity: .55; border-radius: 4px; display: inline-flex; align-items: center; vertical-align: -2px; transition: opacity .15s, background .15s; }
+  button.eye:hover { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); }
   #toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: 90%; background: var(--color-background-inverse, #222); color: var(--color-text-inverse, #fff); padding: 8px 12px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .2s; }
   #toast.show { opacity: 1; }
   .sh { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
