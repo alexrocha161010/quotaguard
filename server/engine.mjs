@@ -31,7 +31,12 @@ export class Engine {
     this.stateFile = join(dataDir, 'state.json');
     this.eventsFile = join(dataDir, 'events.jsonl');
     this.state = existsSync(this.stateFile) ? JSON.parse(readFileSync(this.stateFile, 'utf-8')) : {};
-    if (!this.state.installed_at) this.state.installed_at = new Date().toISOString();
+    // A data de instalação também fica fora do PLUGIN_DATA (~/.quotaguard/install.json):
+    // o Antigravity apaga o PLUGIN_DATA quando o plugin some da lista, mesmo por um instante.
+    const marker = readInstallMarker();
+    const known = [this.state.installed_at, marker].filter(Boolean).sort()[0];
+    this.state.installed_at = known || new Date().toISOString();
+    if (marker !== this.state.installed_at) writeInstallMarker(this.state.installed_at);
     this.state.import_history ??= false;
     this.state.offsets ??= {};
     this.events = new Map(); // `${conv}:${step}` -> evento
@@ -407,6 +412,14 @@ export function readPlan(dataDir) {
     const name = f['userStatus.userTier.description'] || null;
     return name ? { name, id: f['userStatus.userTier.id'] || null } : null;
   } catch { return null; }
+}
+
+const MARKER = join(homedir(), '.quotaguard', 'install.json');
+function readInstallMarker() {
+  try { return JSON.parse(readFileSync(MARKER, 'utf-8')).installed_at || null; } catch { return null; }
+}
+function writeInstallMarker(iso) {
+  try { mkdirSync(join(homedir(), '.quotaguard'), { recursive: true }); writeFileSync(MARKER, JSON.stringify({ installed_at: iso })); } catch {}
 }
 
 export function readQuota(dataDir) {

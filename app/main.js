@@ -21,7 +21,7 @@ let state = { periodo: 'semana', data: null, loading: false, expand: {}, upd: nu
 // lista completa de conversas (paginada no servidor)
 const LIST0 = { open: false, pagina: 1, tamanho: 20, categoria: '', modelo: '', projeto: '', peso: '', ordem: 'tokens', busca: '' };
 let list = { ...LIST0, data: null, loading: false };
-const app = new App({ name: 'QuotaGuard', version: '0.3.1' }, {});
+const app = new App({ name: 'QuotaGuard', version: '0.3.2' }, {});
 
 function theme(ctx) {
   if (ctx?.theme) applyDocumentTheme(ctx.theme);
@@ -157,14 +157,13 @@ function render() {
     <header>
       <div>
         <h1>QuotaGuard${d?.plan ? ` <span class="plan" title="${esc(T('planTitle'))}">${esc(d.plan.name)}</span>` : ''}</h1>
-        <p class="muted">${d ? `${T('monitoringSince', { d: dt(d.installedAt) })}${d.importHistory ? T('histIncluded') : ''}${T('updatedAt', { t: new Date(d.generatedAt).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) })} <button class="link" id="refresh" ${state.loading ? 'disabled' : ''}>↻</button>` : T('loading')}</p>
+        <p class="muted">${d ? `${T('monitoringSince', { d: dt(d.installedAt) })}${d.importHistory ? T('histIncluded') : ''}${T('updatedAt', { t: new Date(d.generatedAt).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) })} <button class="link" id="refresh" ${state.loading ? 'disabled' : ''}>↻</button> · v${esc(d.update?.current || '?')} <button class="link u" id="chkUpd" ${state.upd?.checking ? 'disabled' : ''}>${state.upd?.checking ? T('checking') : T('checkUpdates')}</button>` : T('loading')}</p>
       </div>
       <nav>${PERIODOS.map((k) => `<button data-p="${k}" class="${state.periodo === k ? 'on' : ''}" ${state.loading ? 'disabled' : ''}>${T(`p_${k}`)}</button>`).join('')}</nav>
     </header>`;
   if (!d) { $('#root').innerHTML = head + `<p class="muted pad">${T('reading')}</p>`; bind(); return; }
   const tt = d.totals;
   const empty = !tt.tot;
-  const u = d.update || {};
   $('#root').innerHTML = head + `
     ${updateBar(d)}
     ${state.error ? `<div class="alert alto">${esc(state.error)}</div>` : ''}
@@ -202,7 +201,6 @@ function render() {
           <option value="auto" ${d.langChoice === 'auto' ? 'selected' : ''}>${T('langAuto')}</option>
           ${Object.entries(LANG_NAMES).map(([k, n]) => `<option value="${k}" ${d.langChoice === k ? 'selected' : ''}>${n}</option>`).join('')}
         </select></label>
-        <span>QuotaGuard v${esc(u.current || '?')} · <button class="link u" id="chkUpd" ${state.upd?.checking ? 'disabled' : ''}>${state.upd?.checking ? T('checking') : T('checkUpdates')}</button></span>
       </span>
     </footer>`;
   bind();

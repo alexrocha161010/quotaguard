@@ -21,7 +21,8 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 const CONFIG = process.env.ANTIGRAVITY_CONFIG_DIR || join(homedir(), '.gemini', 'config');
 const PLUGINS = join(CONFIG, 'plugins');
 const TARGET = join(PLUGINS, 'quotaguard');
-const OLD_APP = join(homedir(), '.quotaguard'); // 0.1.x–0.2.x kept a copy here
+const QG_HOME = join(homedir(), '.quotaguard'); // install date marker (survives Antigravity wiping plugin data)
+const OLD_APP = join(QG_HOME, 'app');          // 0.1.x–0.2.x kept a copy here
 const FILES = ['plugin.json', 'package.json', 'README.md', 'README.pt-BR.md', 'AGENTS.md', 'install.mjs', 'assets', 'dist', 'server', 'shared', 'sidecars'];
 const args = process.argv.slice(2);
 
@@ -130,7 +131,7 @@ if (args.includes('--remove')) {
   if (isLink(TARGET)) rmSync(TARGET, { force: true });
   else if (isOurs(TARGET)) rmSync(TARGET, { recursive: true, force: true });
   else fail(M.notOurs(TARGET));
-  rmSync(OLD_APP, { recursive: true, force: true });
+  rmSync(QG_HOME, { recursive: true, force: true });
   say(M.removed);
   process.exit(0);
 }
@@ -170,7 +171,7 @@ if (existsSync(TARGET) && !isLink(TARGET)) {
   say(M.installed(VERSION, TARGET));
 }
 // leftovers from 0.1.x–0.2.x
-if (existsSync(join(OLD_APP, 'app'))) rmSync(OLD_APP, { recursive: true, force: true });
+rmSync(OLD_APP, { recursive: true, force: true });
 for (const d of readdirSync(CONFIG)) if (d.startsWith('.quotaguard-install-')) rmSync(join(CONFIG, d), { recursive: true, force: true });
 
 await confirmInAntigravity();
