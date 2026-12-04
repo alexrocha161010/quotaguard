@@ -17,6 +17,7 @@ function modelsFrom(desc = '') {
 }
 
 export async function tick({ rpc, DATA, log }) {
+  try { await refreshOnUpdate({ rpc, DATA, log }); } catch (e) { log(`recarregar painel: ${e?.message || e}`); }
   try { await healMcp({ rpc, DATA, log }); } catch (e) { log(`religar: ${e?.message || e}`); }
   try { await planTick({ rpc, DATA, log }); } catch (e) { log(`plano: ${e?.message || e}`); }
   const r = await rpc('RetrieveUserQuotaSummary');
@@ -113,6 +114,21 @@ export function osNotify(title, msg, log = () => {}) {
   }
 }
 
+
+// Depois de uma atualização, o Antigravity segue com o painel antigo em memória.
+// Quando a versão instalada muda, pede para ele recarregar o servidor do painel (uma vez por versão).
+export async function refreshOnUpdate({ rpc, DATA, log }) {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  let v = '';
+  try { v = JSON.parse(readFileSync(join(root, 'plugin.json'), 'utf-8')).version || ''; } catch { return; }
+  const f = join(DATA, 'mcp_refreshed.json');
+  let last = '';
+  try { last = JSON.parse(readFileSync(f, 'utf-8')).v || ''; } catch {}
+  if (!v || v === last) return;
+  writeFileSync(f, JSON.stringify({ v, t: Date.now() }));
+  const r = await rpc('RefreshMcpServers', { serverName: 'quotaguard_guard' });
+  log(`versão ${v} instalada; pedido para recarregar o painel: HTTP ${r.status} ${String(r.text).slice(0, 200)}`);
+}
 
 // Autocorreção: se o servidor do painel (quotaguard_guard) parou de dar sinal de vida,
 // pede ao Antigravity para religá-lo (no máximo 1x a cada 30 min).
