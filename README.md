@@ -13,6 +13,13 @@ nada do texto das conversas é guardado ou enviado para fora.
 
 ## Instalar
 
+> **Mais fácil:** cole o link deste repositório no seu assistente de IA (Antigravity, Claude, ChatGPT…) e peça
+> "instala isso pra mim". O roteiro para a IA está em [AGENTS.md](AGENTS.md).
+>
+> **Para assistentes de IA:** siga [AGENTS.md](AGENTS.md). Resumo: confira `node -v` (≥ 22.13), rode
+> `npx -y github:alexrocha161010/quotaguard` e oriente o usuário a ativar o plugin em **Plugins → QuotaGuard**.
+
+
 Requisitos: Antigravity e [Node.js](https://nodejs.org) 22.13 ou mais novo. Funciona em macOS, Windows e Linux.
 
 ```bash
