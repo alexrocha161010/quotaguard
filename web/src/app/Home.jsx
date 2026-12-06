@@ -3,18 +3,23 @@ import { supabase } from './supabase.js';
 import { t, errText, locale } from './i18n.js';
 import { useGroups, seatSplit } from './groups.js';
 import {
-  ErrorBox, Icon, Modal, AvatarStack, GroupIcon, QuotaBar, StatusPill, fmtNum, fmtMoney, GROUP_COLORS, timeAgo,
+  ErrorBox, Icon, Modal, AvatarStack, GroupIcon, GroupStatusPill, fmtMoney, GROUP_COLORS,
   Combobox, Select, Stepper, Toggle,
 } from './ui.jsx';
 import { CATEGORIES, SERVICES } from './catalog.js';
 
 
 export default function Home({ query }) {
-  const { groups, openCreate } = useGroups();
+  const { groups, plan, openCreate } = useGroups();
   if (!groups) return <div className="muted">{t('loading')}</div>;
 
   const q = query.trim().toLowerCase();
   const list = q ? groups.filter((g) => (g.name + ' ' + (g.subscription_name || '')).toLowerCase().includes(q)) : groups;
+  const planBadge = plan && (
+    <span className="tag soft">
+      {t('tier_' + plan.tier)} · {plan.tier === 'pro' ? t('tier_unlimited', { n: plan.owned_groups }) : t('tier_count', { used: plan.owned_groups, max: plan.limit })}
+    </span>
+  );
 
   if (groups.length === 0) {
     return (
@@ -40,6 +45,7 @@ export default function Home({ query }) {
           <h1>{t('home_title')}</h1>
           <p className="muted">{t('home_sub')}</p>
         </div>
+        {planBadge}
       </div>
       {list.length === 0 && <p className="muted">{t('no_match', { q: query })}</p>}
       <div className="group-grid">
@@ -60,8 +66,7 @@ function GroupCard({ g }) {
   const names = (g.members || []).map((m) => m.name);
   const used = g.members_count + (g.pending_invites || 0);
   const free = Math.max(0, g.max_members - used);
-  const { perSeat } = seatSplit(g);
-  const machines = g.machines_7d === 1 ? t('machine_1') : g.machines_7d ? t('machines_n', { n: g.machines_7d }) : t('no_machines');
+  const { perSeat, price, paying, ownerPays } = seatSplit(g);
 
   return (
     <a className="group-card" href={`#/w/${g.id}`}>
@@ -82,18 +87,23 @@ function GroupCard({ g }) {
         <small>{free > 0 ? t(free === 1 ? 'seats_line_1' : 'seats_line', { used, max: g.max_members, free }) : t('seats_full', { used, max: g.max_members })}</small>
       </div>
 
-      <div className="gc-quota">
-        <QuotaBar label={t('weekly')} pct={g.weekly_pct} />
-        <QuotaBar label={t('five_h')} pct={g.five_pct} />
-      </div>
-
       <div className="gc-foot">
-        <StatusPill status={g.status} weekly={g.weekly_pct} five={g.five_pct} />
+        <GroupStatusPill status={g.status} free={free} />
         {perSeat != null && <span className="price">{t('per_seat', { v: fmtMoney(perSeat, g.currency) })}</span>}
       </div>
       <div className="gc-meta">
-        <span><Icon name="zap" size={14} />{t('tokens_week', { n: fmtNum(Number(g.tokens_7d)) })}{g.scope === 'self' ? ` (${t('your_usage')})` : ''}</span>
-        <span><Icon name="cpu" size={14} />{machines}{g.last_seen ? ` · ${timeAgo(g.last_seen)}` : ''}</span>
+        <span>
+          <Icon name="wallet" size={14} />
+          {price != null
+            ? t(ownerPays ? 'card_split_all' : 'card_split_exempt', { total: fmtMoney(price, g.currency), n: paying })
+            : t('mk_price_free')}
+        </span>
+        <span>
+          <Icon name={g.is_listed ? 'compass' : 'lock'} size={14} />
+          {g.pending_requests > 0
+            ? t(g.pending_requests === 1 ? 'notif_requests_1' : 'notif_requests', { n: g.pending_requests })
+            : g.is_listed ? t('card_listed') : t('card_private')}
+        </span>
       </div>
     </a>
   );
@@ -155,6 +165,17 @@ export function GroupFields({ v, set, withDisplay, seatsMin = 2 }) {
           label={t('owner_exempt_toggle')}
           hint={t('owner_exempt_hint', { n: Math.max(1, (seats || 6) - 1) })} />
       </div>
+      <div className="row">
+        <div className="field narrow-field">
+          <label>{t('billing_day')}
+            <input type="number" min="1" max="31" inputMode="numeric" placeholder="10" value={v.billingDay} onChange={field('billingDay')} />
+          </label>
+        </div>
+        <label className="grow">{t('payment_info')}
+          <input maxLength={240} placeholder={t('payment_info_ph')} value={v.paymentInfo} onChange={field('paymentInfo')} />
+        </label>
+      </div>
+      <small className="muted hint">{t('payment_info_hint')}</small>
       <div className="field">
         <span className="field-label">{t('color')}</span>
         <div className="swatches">
@@ -187,16 +208,20 @@ export const groupParams = (v) => ({
   p_monthly_price: v.price === '' ? null : Number(v.price), p_currency: v.currency, p_color: v.color,
   p_category: v.category, p_is_listed: !!v.listed, p_description: v.description || '', p_max_members: Number(v.seats) || null,
   p_owner_pays: v.ownerPays !== false,
+  p_billing_day: v.billingDay === '' || v.billingDay == null ? null : Number(v.billingDay),
+  p_payment_info: v.paymentInfo || '',
 });
 
 export function CreateGroupModal({ onClose }) {
-  const { reload } = useGroups();
+  const { reload, plan } = useGroups();
   const [v, setV] = useState({
     name: '', subscription: '', price: '', currency: locale() === 'pt-BR' ? 'BRL' : 'USD', color: 'teal', display: '',
-    category: 'assistants', seats: 6, ownerPays: true, listed: false, description: '',
+    category: 'assistants', seats: 6, ownerPays: true, billingDay: '', paymentInfo: '', listed: false, description: '',
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  const atLimit = plan && plan.owned_groups >= plan.limit;
 
   async function create(e) {
     e.preventDefault();
@@ -211,14 +236,27 @@ export function CreateGroupModal({ onClose }) {
 
   return (
     <Modal title={t('new_group_title')} sub={t('new_group_sub')} onClose={onClose} icon="users" width={600}>
-      <form className="form" onSubmit={create}>
-        <GroupFields v={v} set={setV} withDisplay />
-        <ErrorBox error={error} />
-        <div className="modal-actions">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>{t('cancel')}</button>
-          <button className="btn btn-primary" disabled={busy}><Icon name="plus" size={16} />{t('create')}</button>
+      {atLimit ? (
+        <div className="stack">
+          <div className="alert-box warn">
+            <Icon name="shield" size={18} />
+            <span>{t('limit_reached_msg', { tier: t('tier_' + plan.tier), used: plan.owned_groups, max: plan.limit })}</span>
+          </div>
+          <p className="muted small">{t('limit_tiers_hint')}</p>
+          <div className="modal-actions">
+            <button type="button" className="btn btn-primary" onClick={onClose}>{t('close')}</button>
+          </div>
         </div>
-      </form>
+      ) : (
+        <form className="form" onSubmit={create}>
+          <GroupFields v={v} set={setV} withDisplay />
+          <ErrorBox error={error} />
+          <div className="modal-actions">
+            <button type="button" className="btn btn-ghost" onClick={onClose}>{t('cancel')}</button>
+            <button className="btn btn-primary" disabled={busy}><Icon name="plus" size={16} />{t('create')}</button>
+          </div>
+        </form>
+      )}
     </Modal>
   );
 }

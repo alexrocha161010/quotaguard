@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>QuotaVisor — share AI plans in groups and see who uses the quota</title>
-  <meta name="description" content="Organize shared AI plans in groups with seats. See the weekly and 5-hour quota live, who is using how much of the pool, and the price per seat. Free local plugin for Antigravity." />
+  <title>QuotaVisor — split AI subscriptions in groups with clear seat control</title>
+  <meta name="description" content="Organize shared AI plans in groups with seats, showcase and transparent cost splitting. Exclude the organizer from the split or split across everyone." />
   <link rel="canonical" href="https://quotavisor.com/" />
   <link rel="alternate" hreflang="en" href="https://quotavisor.com/" />
   <link rel="alternate" hreflang="pt-BR" href="https://quotavisor.com/pt/" />
@@ -13,15 +13,15 @@
   <meta name="theme-color" content="#ffffff" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="QuotaVisor" />
-  <meta property="og:title" content="QuotaVisor — shared AI plans, without the guesswork" />
-  <meta property="og:description" content="Groups with seats, live quota for everyone and who is using how much of the pool." />
+  <meta property="og:title" content="QuotaVisor — shared AI plans, organized by seats" />
+  <meta property="og:description" content="Create groups with seats, publish to the showcase, approve requests and split the monthly cost cleanly." />
   <meta property="og:url" content="https://quotavisor.com/" />
   <meta property="og:locale" content="en_US" />
   <meta property="og:locale:alternate" content="pt_BR" />
   <meta name="twitter:card" content="summary" />
   <link rel="stylesheet" href="/src/site.css" />
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "QuotaVisor", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux", "description": "Organize shared AI plans in groups with seats. See the weekly and 5-hour quota live, who is using how much of the pool, and the price per seat. Free local plugin for Antigravity.", "url": "https://quotavisor.com/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Which editors does QuotaVisor support?", "acceptedAnswer": {"@type": "Answer", "text": "Antigravity today. Other AI editors are on the roadmap."}}, {"@type": "Question", "name": "Does QuotaVisor read my code or prompts?", "acceptedAnswer": {"@type": "Answer", "text": "No. The plugin keeps everything on your machine. In a group it sends only numbers: token counts, model, task type, time and quota percentage."}}, {"@type": "Question", "name": "How does the price per seat work?", "acceptedAnswer": {"@type": "Answer", "text": "You enter the monthly price of the plan and QuotaVisor divides it by the number of seats. It is a reference for the group: QuotaVisor does not handle payments."}}, {"@type": "Question", "name": "Who is responsible for how a shared plan is used?", "acceptedAnswer": {"@type": "Answer", "text": "The group owner. Follow the terms of your AI provider when sharing access."}}, {"@type": "Question", "name": "What happens when I remove a member?", "acceptedAnswer": {"@type": "Answer", "text": "Their seat is freed and their collector keys stop working right away."}}, {"@type": "Question", "name": "Is the plugin really free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. It is open source under the MIT license and works fully offline."}}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "QuotaVisor", "applicationCategory": "BusinessApplication", "operatingSystem": "Web", "description": "Organize shared AI plans in groups with seats, showcase and transparent cost splitting. Exclude the organizer from the split or split across everyone.", "url": "https://quotavisor.com/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Do members need to install anything?", "acceptedAnswer": {"@type": "Answer", "text": "No. Everything runs in the browser at QuotaVisor — no app or extra setup needed."}}, {"@type": "Question", "name": "How does the admin-exempt split work?", "acceptedAnswer": {"@type": "Answer", "text": "You set the additional seats for members and toggle \"Exclude admin from split\". You keep 1 seat to manage the subscription while the price is divided only among the additional seats."}}, {"@type": "Question", "name": "Does QuotaVisor process payments?", "acceptedAnswer": {"@type": "Answer", "text": "No. QuotaVisor calculates the per-seat split, stores your Pix/payment instructions privately for members, and tracks who paid each month."}}, {"@type": "Question", "name": "How many groups can I create for free?", "acceptedAnswer": {"@type": "Answer", "text": "You can organize 1 active group for free (and join as many groups as you want). Organizer unlocks up to 3 groups and Pro removes the limit."}}, {"@type": "Question", "name": "What happens when I remove someone or reset the invite link?", "acceptedAnswer": {"@type": "Answer", "text": "Their seat opens up immediately and old invite links stop working right away."}}]}</script>
 </head>
 <body>
   <header class="nav">
@@ -30,14 +30,14 @@
       <nav aria-label="Main">
         <a href="#how">How it works</a>
         <a href="#features">Features</a>
-        <a href="#privacy">Privacy</a>
+        <a href="#transparency">Transparency</a>
         <a href="#pricing">Pricing</a>
         <a href="#faq">FAQ</a>
       </nav>
       <div class="nav-right">
         <a class="lang" href="/pt/" hreflang="pt-BR" lang="pt-BR">Português</a>
         <a class="signin" href="/app/">Sign in</a>
-        <a class="btn btn-primary btn-sm" href="/app/">Create a free group</a>
+        <a class="btn btn-primary btn-sm" href="/app/">Create free group</a>
       </div>
     </div>
   </header>
@@ -46,106 +46,109 @@
     <section class="hero">
       <div class="wrap">
         <div>
-          <span class="eyebrow"><b>New</b>Groups with shared seats</span>
-          <h1>Share your AI plan with the team. <em>Know who uses the quota.</em></h1>
-          <p class="lead">QuotaVisor turns a shared AI subscription into a group with seats. Everyone sees the weekly and 5-hour quota live, who is using how much of the pool, and the price per seat.</p>
+          <span class="eyebrow"><b>New</b>Shared AI groups &amp; seats</span>
+          <h1>Split AI subscriptions. <em>Control every seat cleanly.</em></h1>
+          <p class="lead">QuotaVisor organizes shared AI plans into groups with seats. Set additional spots, choose whether the admin pays or is exempt, and manage join requests in one place.</p>
           <div class="ctas">
-            <a class="btn btn-primary" href="/app/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Create a free group</a>
-            <a class="btn btn-ghost" href="https://github.com/alexrocha161010/quotaguard" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Install the free plugin</a>
+            <a class="btn btn-primary" href="/app/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Create free group</a>
+            <a class="btn btn-ghost" href="/app/#/explorar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>Explore groups</a>
           </div>
-          <p class="note"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>Free in early access</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>No card needed</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>Only numbers leave your machine</span></p>
+          <p class="note"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>1 group free forever</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>No card needed</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>100% in the browser</span></p>
         </div>
         <div class="stage" aria-hidden="true">
           <div class="gcard">
             <div class="gc-head">
-              <span class="gc-ico">TU</span>
-              <div><b>Dev team Ultra</b><span class="tags"><span class="tag v">Google AI Ultra</span><span class="tag">Owner</span></span></div>
+              <span class="gc-ico">AF</span>
+              <div><b>Antigravity Family</b><span class="tags"><span class="tag v">Google AI Ultra</span><span class="tag">Owner</span></span></div>
             </div>
-            <div class="seats"><span class="av"><i style="background:#0d9488">AL</i><i style="background:#4f46e5">BR</i><i style="background:#db2777">CM</i><i class="free">+</i><i class="free">+</i></span>3 of 5 seats · 2 available</div>
+            <div class="seats"><span class="av"><i style="background:#0d9488">AX</i><i style="background:#4f46e5">AN</i><i style="background:#db2777">BR</i><i class="free">+</i><i class="free">+</i></span>3 of 6 seats · 3 available</div>
             <div class="quotas">
-              <div><div class="q-top"><span>Weekly</span><b class="ok">72% left</b></div><div class="bar"><i style="width:72%"></i></div></div>
-              <div><div class="q-top"><span>5h</span><b class="warn">18% left</b></div><div class="bar warn"><i style="width:18%"></i></div></div>
+              <div class="q-top"><span>Plan: $200/mo</span></div>
+              <div class="q-top"><span>Split: 5 paying seats (admin exempt)</span></div>
             </div>
-            <div class="gc-foot"><span class="pill">Active · healthy quota</span><span class="price">$50/seat</span></div>
+            <div class="gc-foot"><span class="pill">Active · open seats</span><span class="price">$40/seat</span></div>
           </div>
           <div class="float pool">
-            <h4>Who is using the pool</h4>
-            <div class="prow"><i style="background:#0d9488">AL</i><span>Ana</span><small>57%</small><div class="bar brand"><i style="width:57%"></i></div></div>
-            <div class="prow"><i style="background:#4f46e5">BR</i><span>Bruno</span><small>33%</small><div class="bar brand"><i style="width:33%"></i></div></div>
-            <div class="prow"><i style="background:#db2777">CM</i><span>Carla</span><small>10%</small><div class="bar brand"><i style="width:10%"></i></div></div>
+            <h4>Members in this group</h4>
+            <div class="prow"><i style="background:#0d9488">AL</i><span>Alex (Admin)</span><small>Exempt</small></div><div class="prow"><i style="background:#4f46e5">AN</i><span>Ana Lima</span><small>$40/mo</small></div><div class="prow"><i style="background:#db2777">BR</i><span>Bruno Reis</span><small>$40/mo</small></div>
           </div>
-          <div class="float toast"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span><div><b>5h quota at 18%</b><small>Bruno used 33% of the pool today</small></div></div>
+          <div class="float toast"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M17 11l2 2 4-4"/></svg></span><div><b>2 join requests</b><small>People from the showcase waiting for approval</small></div></div>
         </div>
       </div>
     </section>
 
-    <div class="strip"><div class="wrap"><span>Made for teams on</span><span class="chip"><i style="background:#7c3aed"></i>Google AI Ultra</span><span class="chip"><i style="background:#0d9488"></i>Google AI Pro</span><span class="chip"><i style="background:#4f46e5"></i>Gemini · Claude · GPT in Antigravity</span></div></div>
+    <div class="strip"><div class="wrap"><span>Built for sharing plans like</span><span class="chip"><i style="background:#7c3aed"></i>Google AI Ultra</span><span class="chip"><i style="background:#0d9488"></i>Claude Max</span><span class="chip"><i style="background:#4f46e5"></i>ChatGPT Pro · Cursor · Midjourney</span></div></div>
 
     <section id="how">
       <div class="wrap">
-        <div class="center"><span class="kicker">How it works</span><h2>From shared login chaos to a clear group in 3 minutes</h2><p class="sub">No spreadsheets, no &quot;who burned the quota?&quot; messages. Everyone sees the same numbers.</p></div>
+        <div class="center"><span class="kicker">How it works</span><h2>From messy spreadsheets to an organized group in 2 minutes</h2><p class="sub">No more confusion over how many spots are left or how much each person owes.</p></div>
         <div class="steps">
-          <div class="step"><span class="n">1</span><h3>Create the group</h3><p>Name it, pick the shared plan, set the monthly price. Seats show up ready to fill.</p></div>
-          <div class="step"><span class="n">2</span><h3>Invite people</h3><p>Share an invite link or invite by e-mail. Each person takes a seat.</p></div>
-          <div class="step"><span class="n">3</span><h3>Connect the plugin</h3><p>Each member pastes a key into the free QuotaGuard plugin. Usage and quota appear live.</p></div>
+          <div class="step"><span class="n">1</span><h3>Create the group</h3><p>Pick the AI plan, set the monthly cost and choose the additional seats (besides yours as admin).</p></div>
+          <div class="step"><span class="n">2</span><h3>Invite or list in showcase</h3><p>Share a private invite link or publish the group in the QuotaVisor showcase to fill open seats.</p></div>
+          <div class="step"><span class="n">3</span><h3>Approve and manage seats</h3><p>Review join requests, track occupied vs. free seats and keep group rules visible to everyone.</p></div>
         </div>
       </div>
     </section>
 
     <section id="features" class="alt">
       <div class="wrap">
-        <div class="center"><span class="kicker">Features</span><h2>Everything a shared plan needs</h2><p class="sub">Built for owners who share a subscription and for the people who use a seat.</p></div>
+        <div class="center"><span class="kicker">Features</span><h2>Everything a shared subscription group needs</h2><p class="sub">Made for organizers who manage seats and for members looking for a fair split.</p></div>
         <div class="grid3">
-          <article class="card"><div class="ico c1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></div><h3>Groups with seats</h3><p>Like a shared subscription: see who is in, which seats are free and who is pending.</p></article>
-          <article class="card"><div class="ico c2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/></svg></div><h3>Weekly and 5-hour quota, live</h3><p>The account quota is read automatically, so everyone knows how much is left in each window.</p></article>
-          <article class="card"><div class="ico c3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><h3>Who is using the pool</h3><p>Each member&#x27;s share of the tokens, with the model they use most. No more guessing.</p></article>
-          <article class="card"><div class="ico c4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><path d="M16 14h.01"/></svg></div><h3>Price per seat</h3><p>Enter the monthly price and QuotaVisor splits it across the seats for you.</p></article>
-          <article class="card"><div class="ico c5"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></div><h3>Alerts before it runs out</h3><p>In-chat warnings and notifications when the quota drops, so nobody hits the wall mid-task.</p></article>
-          <article class="card"><div class="ico c6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><h3>Private by design</h3><p>Only numbers leave the machine, and only after you connect a key. Never code or prompts.</p></article>
+          <article class="card"><div class="ico c1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></div><h3>Additional seats, crystal clear</h3><p>The admin automatically holds 1 seat, and you choose how many extra seats to open — no off-by-one confusion.</p></article>
+          <article class="card"><div class="ico c2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><path d="M16 14h.01"/></svg></div><h3>Flexible cost splitting</h3><p>Divide the monthly plan across everyone or turn on &quot;Admin exempt&quot; so your share is split among members.</p></article>
+          <article class="card"><div class="ico c3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></div><h3>Group showcase</h3><p>List your group so logged-in QuotaVisor users can find it by category and ask to join.</p></article>
+          <article class="card"><div class="ico c4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M17 11l2 2 4-4"/></svg></div><h3>Approval before joining</h3><p>See the requester name, email, contact and intro message before accepting them into a seat.</p></article>
+          <article class="card"><div class="ico c5"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></div><h3>Instant invite links</h3><p>Send a direct link for friends or teammates to join right away. Reset the link anytime.</p></article>
+          <article class="card"><div class="ico c6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><h3>Billing alerts via WhatsApp &amp; email (soon)</h3><p>Track who paid each month and automate payment reminders via WhatsApp and email on paid plans.</p></article>
         </div>
       </div>
     </section>
 
-    <section id="privacy">
+    <section id="transparency">
       <div class="wrap split">
         <div>
-          <span class="kicker">Privacy</span>
-          <h2>Numbers only. Never your work.</h2>
-          <p class="sub">The free plugin never sends anything. In a group it sends a small summary every few minutes, and only after you connect a key.</p>
-          <ul class="checks"><li><b>What is sent:</b> token counts, model name, task type, time and quota percentage.</li><li><b>Keys you control:</b> each machine has its own key, stored hashed and revocable at any time.</li><li><b>Locked down:</b> members see only their own usage; owners and admins see the group.</li></ul>
-          <ul class="checks never" style="margin-top:16px"><li><b>Never sent:</b> prompts, conversation text, code, file names or paths.</li></ul>
+          <span class="kicker">Transparency</span>
+          <h2>Clear math for organizers and members.</h2>
+          <p class="sub">Every group shows the exact seat count and split rule upfront, before anyone asks to join.</p>
+          <ul class="checks"><li><b>Admin seat accounted for:</b> when you open 5 additional seats, the group has 6 total seats (1 yours + 5 for members).</li><li><b>Admin-exempt option:</b> keep 1 seat to manage the plan and split the bill across the 5 paying spots.</li><li><b>Full control:</b> remove members, change roles or rotate your invite link whenever you need.</li></ul>
+          <ul class="checks never" style="margin-top:16px"><li><b>No hidden platform fee:</b> QuotaVisor does not mark up seats or process payments between members.</li></ul>
         </div>
         <div class="privacy-box">
-<pre class="payload"><span class="c">// everything one machine sends</span>
-{
-  <span class="k">"model"</span>: <span class="s">"gemini-3-pro"</span>,
-  <span class="k">"category"</span>: <span class="s">"code"</span>,
-  <span class="k">"input_tokens"</span>: 1200,
-  <span class="k">"output_tokens"</span>: 300,
-  <span class="k">"bucket_start"</span>: <span class="s">"2026-12-06T12:00Z"</span>,
-  <span class="k">"quota"</span>: { <span class="k">"weekly"</span>: 72.5 }
-}</pre>
+          <div class="gc-head">
+            <span class="gc-ico">AF</span>
+            <div><b>Example: Antigravity Family</b><span class="tags"><span class="tag v">Google AI Ultra · $200/mo · 6 seats total</span></span></div>
+          </div>
+          <div class="quotas">
+            <div class="q-top"><span>Your seat (Admin)</span><b>Exempt from split</b></div><div class="q-top"><span>5 additional seats</span><b>$40/mo each</b></div><div class="q-top"><span>Total collected</span><b>$200/mo (100% covered)</b></div>
+          </div>
         </div>
       </div>
     </section>
 
     <section id="pricing" class="alt">
       <div class="wrap">
-        <div class="center"><span class="kicker">Pricing</span><h2>Start free. Bring the group when you need it.</h2><p class="sub">The plugin is free forever. Groups are free during early access.</p></div>
+        <div class="center"><span class="kicker">Pricing</span><h2>Start free with 1 group. Scale when you run more.</h2><p class="sub">Create 1 group for free forever. Upgrade to Organizer (up to 3) or Pro when you manage more groups.</p></div>
         <div class="plans">
           <article class="card plan">
-            <h3>Plugin</h3>
+            <h3>Free</h3>
             <div class="amount">$0</div>
-            <div class="per">forever · open source (MIT)</div>
-            <ul class="checks"><li>Usage by model, task and project</li><li>Weekly and 5-hour quota</li><li>In-chat and system alerts</li><li>100% local, no account</li></ul>
-            <a class="btn btn-ghost" href="https://github.com/alexrocha161010/quotaguard" rel="noopener">Install the plugin</a>
+            <div class="per">forever · 1 group as owner</div>
+            <ul class="checks"><li>1 active group as organizer</li><li>Join unlimited groups</li><li>Up to 20 seats per group</li><li>Admin-exempt split option</li><li>Monthly payment tracking &amp; Pix</li></ul>
+            <a class="btn btn-ghost" href="/app/">Create free group</a>
           </article>
           <article class="card plan featured">
-            <h3>Groups <span class="badge">Early access</span></h3>
-            <div class="amount">Free</div>
-            <div class="per">during early access · up to 6 seats</div>
-            <ul class="checks"><li>Everything in Plugin</li><li>Groups with seats and invite links</li><li>Live quota for every member</li><li>Who is using the pool</li><li>Price per seat</li></ul>
-            <a class="btn btn-primary" href="/app/">Create a free group</a>
+            <h3>Organizer <span class="badge">Popular</span></h3>
+            <div class="amount">$5</div>
+            <div class="per">per month · up to 3 groups</div>
+            <ul class="checks"><li>Up to 3 active groups</li><li>Everything in Free</li><li>Payment tracking &amp; email reminders (soon)</li><li>WhatsApp billing integration (soon)</li><li>Priority showcase visibility</li></ul>
+            <a class="btn btn-primary" href="/app/">Get started</a>
+          </article>
+          <article class="card plan">
+            <h3>Pro <span class="badge">Coming soon</span></h3>
+            <div class="amount">$12</div>
+            <div class="per">per month · unlimited groups</div>
+            <ul class="checks"><li>More than 3 active groups</li><li>Everything in Organizer</li><li>Automated WhatsApp &amp; email billing</li><li>Monthly payment status &amp; history</li><li>Priority support</li></ul>
+            <a class="btn btn-ghost" href="/app/">Talk to us</a>
           </article>
         </div>
       </div>
@@ -155,12 +158,11 @@
       <div class="wrap">
         <div class="center"><h2>Questions</h2></div>
         <div class="faq">
-          <details><summary>Which editors does QuotaVisor support?</summary><p>Antigravity today. Other AI editors are on the roadmap.</p></details>
-          <details><summary>Does QuotaVisor read my code or prompts?</summary><p>No. The plugin keeps everything on your machine. In a group it sends only numbers: token counts, model, task type, time and quota percentage.</p></details>
-          <details><summary>How does the price per seat work?</summary><p>You enter the monthly price of the plan and QuotaVisor divides it by the number of seats. It is a reference for the group: QuotaVisor does not handle payments.</p></details>
-          <details><summary>Who is responsible for how a shared plan is used?</summary><p>The group owner. Follow the terms of your AI provider when sharing access.</p></details>
-          <details><summary>What happens when I remove a member?</summary><p>Their seat is freed and their collector keys stop working right away.</p></details>
-          <details><summary>Is the plugin really free?</summary><p>Yes. It is open source under the MIT license and works fully offline.</p></details>
+          <details><summary>Do members need to install anything?</summary><p>No. Everything runs in the browser at QuotaVisor — no app or extra setup needed.</p></details>
+          <details><summary>How does the admin-exempt split work?</summary><p>You set the additional seats for members and toggle &quot;Exclude admin from split&quot;. You keep 1 seat to manage the subscription while the price is divided only among the additional seats.</p></details>
+          <details><summary>Does QuotaVisor process payments?</summary><p>No. QuotaVisor calculates the per-seat split, stores your Pix/payment instructions privately for members, and tracks who paid each month.</p></details>
+          <details><summary>How many groups can I create for free?</summary><p>You can organize 1 active group for free (and join as many groups as you want). Organizer unlocks up to 3 groups and Pro removes the limit.</p></details>
+          <details><summary>What happens when I remove someone or reset the invite link?</summary><p>Their seat opens up immediately and old invite links stop working right away.</p></details>
         </div>
       </div>
     </section>
@@ -168,11 +170,11 @@
     <section class="cta-final">
       <div class="wrap">
         <div class="cta-box">
-          <h2>See your next quota wall coming</h2>
-          <p class="sub">Create a group in a minute and invite your team with a link.</p>
+          <h2>Ready to organize your shared AI seats?</h2>
+          <p class="sub">Create your first group in under two minutes and invite your members.</p>
           <div class="ctas">
-            <a class="btn btn-primary" href="/app/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Create a free group</a>
-            <a class="btn btn-ghost" href="https://github.com/alexrocha161010/quotaguard" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Install the free plugin</a>
+            <a class="btn btn-primary" href="/app/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Create free group</a>
+            <a class="btn btn-ghost" href="/app/#/explorar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>Explore groups</a>
           </div>
         </div>
       </div>
@@ -181,9 +183,9 @@
 
   <footer>
     <div class="wrap">
-      <span>© 2026 QuotaVisor. Not affiliated with Google, Anthropic, OpenAI or Antigravity.</span>
+      <span>© 2026 QuotaVisor. Not affiliated with Google, Anthropic, OpenAI or Cursor.</span>
       <nav aria-label="Footer">
-        <a href="https://github.com/alexrocha161010/quotaguard" rel="noopener">GitHub</a>
+        <a href="/app/#/explorar">Explore groups</a>
         <a href="/pt/" hreflang="pt-BR">Português</a>
         <a href="/app/">Sign in</a>
       </nav>

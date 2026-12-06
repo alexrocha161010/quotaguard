@@ -1,46 +1,40 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase.js';
-import { t, errText } from './i18n.js';
-import { useGroups, seatSplit } from './groups.js';
+import { t, errText, locale } from './i18n.js';
+import { useGroups, seatSplit, currentMonthKey, shiftMonthKey, fmtMonthKey } from './groups.js';
 import { GroupFields, groupParams } from './Home.jsx';
 import { JoinRequests } from './Market.jsx';
 import {
-  ErrorBox, QuotaPill, CopyButton, DailyChart, fmtNum, fmtDate, fmtMoney, timeAgo, modelLabel,
-  Icon, Avatar, GroupIcon, StatusPill, Modal, Dropdown, Empty,
+  ErrorBox, CopyButton, fmtDate, fmtMoney,
+  Icon, Avatar, GroupIcon, GroupStatusPill, Modal, Dropdown,
 } from './ui.jsx';
 
 export default function Workspace({ id, tab, userId }) {
-  const { groups, reload: reloadGroups } = useGroups();
+  const { reload: reloadGroups } = useGroups();
   const [ws, setWs] = useState(null);
-  const [everyone, setEveryone] = useState([]); // inclui removidos: nomes no histórico de uso e chaves
-  const [tokens, setTokens] = useState([]);
+  const [members, setMembers] = useState([]);
   const [invites, setInvites] = useState([]);
   const [missing, setMissing] = useState(false);
   const [inviting, setInviting] = useState(false);
 
-  const members = useMemo(() => everyone.filter((x) => x.status === 'active'), [everyone]);
   const me = members.find((m) => m.user_id === userId);
   const role = me?.role || 'member';
   const isAdmin = role === 'owner' || role === 'admin';
 
   const reload = useCallback(async () => {
     const [{ data: w }, { data: m }] = await Promise.all([
-      supabase.from('workspaces').select('id, name, plan, status, max_members, owner_pays, subscription_name, monthly_price, currency, color, category, is_listed, description').eq('id', id).maybeSingle(),
-      supabase.from('workspace_members').select('id, user_id, display_name, role, status, created_at').eq('workspace_id', id).order('created_at'),
+      supabase.from('workspaces').select('id, name, plan, status, max_members, owner_pays, billing_day, payment_info, subscription_name, monthly_price, currency, color, category, is_listed, description').eq('id', id).maybeSingle(),
+      supabase.from('workspace_members').select('id, user_id, display_name, role, status, created_at').eq('workspace_id', id).eq('status', 'active').order('created_at'),
     ]);
     if (!w) return setMissing(true);
     setWs(w);
-    setEveryone(m || []);
-    const ids = (m || []).map((x) => x.id);
-    const mine = (m || []).find((x) => x.user_id === userId && x.status === 'active');
+    setMembers(m || []);
+    const mine = (m || []).find((x) => x.user_id === userId);
     const admin = mine && mine.role !== 'member';
-    const [{ data: tk }, inv] = await Promise.all([
-      ids.length ? supabase.from('member_tokens').select('id, member_id, token_prefix, label, created_at, last_used_at, revoked_at')
-        .in('member_id', ids).order('created_at', { ascending: false }) : { data: [] },
-      admin ? supabase.from('workspace_invites').select('id, email, role, created_at')
-        .eq('workspace_id', id).is('accepted_at', null).is('revoked_at', null).order('created_at') : { data: [] },
-    ]);
-    setTokens(tk || []);
+    const inv = admin
+      ? await supabase.from('workspace_invites').select('id, email, role, created_at')
+          .eq('workspace_id', id).is('accepted_at', null).is('revoked_at', null).order('created_at')
+      : { data: [] };
     setInvites(inv.data || []);
   }, [id, userId]);
   useEffect(() => { reload(); }, [reload]);
@@ -50,10 +44,10 @@ export default function Workspace({ id, tab, userId }) {
   if (missing) { location.hash = '#/'; return null; }
   if (!ws) return <div className="muted">{t('loading')}</div>;
 
-  const summary = groups?.find((g) => g.id === id);
-  const tabs = [['overview', 'chart'], ['members', 'users'], ['keys', 'key'], ...(isAdmin ? [['settings', 'settings']] : [])];
+  const tabs = [['overview', 'chart'], ['billing', 'wallet'], ['members', 'users'], ...(isAdmin ? [['settings', 'settings']] : [])];
   const cur = tabs.some(([k]) => k === tab) ? tab : 'overview';
   const used = members.length + invites.length;
+  const free = Math.max(0, ws.max_members - used);
   const { perSeat } = seatSplit(ws);
 
   return (
@@ -62,7 +56,7 @@ export default function Workspace({ id, tab, userId }) {
       <div className="ws-head">
         <GroupIcon name={ws.name} color={ws.color} size={56} />
         <div className="ws-title">
-          <div className="ws-name"><h1>{ws.name}</h1><StatusPill status={ws.status} weekly={summary?.weekly_pct} five={summary?.five_pct} /></div>
+          <div className="ws-name"><h1>{ws.name}</h1><GroupStatusPill status={ws.status} free={free} /></div>
           <p className="muted">
             {ws.subscription_name && <><b>{ws.subscription_name}</b> · </>}
             {t('seats', { used, max: ws.max_members })}
@@ -73,7 +67,7 @@ export default function Workspace({ id, tab, userId }) {
         <div className="ws-actions">
           {isAdmin
             ? <button className="btn btn-primary" onClick={() => setInviting(true)}><Icon name="plus" size={17} />{t('invite_member')}</button>
-            : <a className="btn btn-primary" href={`#/w/${id}/keys`}><Icon name="plug" size={17} />{t('keys_title')}</a>}
+            : ws.is_listed && <a className="btn btn-ghost" href={`#/g/${id}`}><Icon name="compass" size={17} />{t('view_showcase')}</a>}
         </div>
       </div>
 
@@ -81,10 +75,10 @@ export default function Workspace({ id, tab, userId }) {
         {tabs.map(([k, ic]) => <a key={k} href={`#/w/${id}/${k}`} className={cur === k ? 'on' : ''}><Icon name={ic} size={16} />{t('tab_' + k)}</a>)}
       </nav>
 
-      {cur === 'overview' && <Overview ws={ws} members={everyone} seats={members.length} isAdmin={isAdmin} />}
-      {cur === 'members' && <Members ws={ws} members={members} invites={invites} tokens={tokens} me={me} role={role}
+      {cur === 'overview' && <Overview ws={ws} members={members} used={used} free={free} isAdmin={isAdmin} onInvite={() => setInviting(true)} />}
+      {cur === 'billing' && <Billing ws={ws} members={members} me={me} isAdmin={isAdmin} />}
+      {cur === 'members' && <Members ws={ws} members={members} invites={invites} me={me} role={role}
         reload={reloadAll} onInvite={() => setInviting(true)} />}
-      {cur === 'keys' && <Keys ws={ws} members={everyone} me={me} isAdmin={isAdmin} tokens={tokens} reload={reload} />}
       {cur === 'settings' && isAdmin && <Settings ws={ws} seatsUsed={used} reload={reloadAll} />}
 
       {inviting && <InviteModal ws={ws} role={role} onClose={() => setInviting(false)} onDone={reloadAll} />}
@@ -92,136 +86,207 @@ export default function Workspace({ id, tab, userId }) {
   );
 }
 
-// ------------------------------------------------------------------ visão geral
+// ------------------------------------------------------------------ visão geral (controle de cotas)
 
-function Overview({ ws, members, seats, isAdmin }) {
-  const [days, setDays] = useState(7);
-  const [rows, setRows] = useState(null);
-  const [quota, setQuota] = useState([]);
+function Overview({ ws, members, used, free, isAdmin, onInvite }) {
+  const { perSeat, price, paying, ownerPays, additional } = seatSplit(ws);
+  const sorted = useMemo(() => [...members].sort((a, b) => (a.role === 'owner' ? -1 : b.role === 'owner' ? 1 : 0)), [members]);
 
-  useEffect(() => {
-    let alive = true;
-    setRows(null);
-    (async () => {
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-      const [{ data: u }, { data: q }] = await Promise.all([
-        supabase.rpc('qv_usage_daily', { p_workspace_id: ws.id, p_days: days, p_tz: tz }),
-        supabase.rpc('qv_quota_latest', { p_workspace_id: ws.id }),
-      ]);
-      if (!alive) return;
-      setRows((u || []).map((r) => ({ ...r, total: Number(r.input_tokens) + Number(r.output_tokens) + Number(r.cache_tokens) })));
-      setQuota(q || []);
-    })();
-    return () => { alive = false; };
-  }, [ws.id, days]);
+  return (
+    <div className="stack">
+      <div className="kpis">
+        <Kpi icon="users" tone="teal" label={t('k_seats')} value={`${used}/${ws.max_members}`} />
+        <Kpi icon="plus" tone={free > 0 ? 'ok' : 'slate'} label={t('k_free_seats')} value={free} />
+        <Kpi icon="wallet" tone="indigo" label={t('mk_per_seat')} value={perSeat != null ? fmtMoney(perSeat, ws.currency) : t('mk_price_free')} />
+        <Kpi icon="briefcase" tone="violet" label={t('k_monthly_total')} value={price != null ? fmtMoney(price, ws.currency) : '—'} />
+      </div>
 
-  const stats = useMemo(() => {
-    if (!rows) return null;
-    const names = new Map(members.map((m) => [m.id, m.display_name]));
-    const byMember = new Map(), byModel = new Map();
-    let total = 0, calls = 0;
-    for (const r of rows) {
-      total += r.total; calls += Number(r.calls);
-      const bm = byMember.get(r.member_id) || { id: r.member_id, total: 0, calls: 0, models: new Map() };
-      bm.total += r.total; bm.calls += Number(r.calls);
-      bm.models.set(r.model, (bm.models.get(r.model) || 0) + r.total);
-      byMember.set(r.member_id, bm);
-      byModel.set(r.model, (byModel.get(r.model) || 0) + r.total);
-    }
-    const q = (mid, kind) => quota.find((x) => x.member_id === mid && x.window_kind === kind)?.remaining_pct;
-    const memberRows = [...byMember.values()].map((m) => ({
-      ...m,
-      name: names.get(m.id) || '—',
-      top: [...m.models.entries()].sort((a, b) => b[1] - a[1])[0]?.[0],
-      weekly: q(m.id, 'weekly'),
-      five: q(m.id, '5h'),
-    }));
-    for (const x of quota) if (!memberRows.some((r) => r.id === x.member_id)) {
-      memberRows.push({ id: x.member_id, name: names.get(x.member_id) || '—', total: 0, calls: 0, weekly: q(x.member_id, 'weekly'), five: q(x.member_id, '5h') });
-    }
-    memberRows.sort((a, b) => b.total - a.total);
-    const weeklies = quota.filter((x) => x.window_kind === 'weekly').map((x) => Number(x.remaining_pct));
-    return {
-      total, calls,
-      lowest: weeklies.length ? Math.min(...weeklies) : null,
-      memberRows,
-      modelRows: [...byModel.entries()].sort((a, b) => b[1] - a[1]).map(([model, v]) => ({ model, total: v, share: total ? v / total : 0 })),
-    };
-  }, [rows, quota, members]);
+      <div className="split-2">
+        <div className="card stack">
+          <div className="card-head">
+            <h3>{t('ov_split_title')}</h3>
+            {ws.is_listed
+              ? <a className="pill ok" href={`#/g/${ws.id}`}>{t('card_listed')}</a>
+              : <span className="pill none">{t('card_private')}</span>}
+          </div>
+          <dl className="facts compact">
+            <dt>{t('subscription')}</dt><dd>{ws.subscription_name || '—'}</dd>
+            <dt>{t('category')}</dt><dd>{t('cat_' + ws.category)}</dd>
+            <dt>{t('max_members')}</dt><dd>{ws.max_members} <span className="muted small">({t('seats_breakdown', { add: additional })})</span></dd>
+            <dt>{t('split_mode')}</dt><dd>{ownerPays ? t('split_all_short', { n: paying }) : t('split_exempt_short', { n: paying })}</dd>
+            <dt>{t('billing_day')}</dt><dd>{ws.billing_day ? t('billing_day_val', { d: ws.billing_day }) : '—'}</dd>
+          </dl>
+          {ws.description ? (
+            <div className="desc-box">
+              <span className="field-label">{t('description')}</span>
+              <p className="gp-desc">{ws.description}</p>
+            </div>
+          ) : isAdmin && (
+            <p className="muted small">{t('ov_no_desc')} <a href={`#/w/${ws.id}/settings`}>{t('ov_add_desc')}</a></p>
+          )}
+        </div>
 
-  const lowCls = stats?.lowest == null ? '' : stats.lowest < 10 ? 'bad' : stats.lowest < 25 ? 'warn' : 'ok';
+        <div className="card stack">
+          <div className="card-head">
+            <h3>{t('tab_members')}</h3>
+            <a className="link small" href={`#/w/${ws.id}/members`}>{t('manage_seats')}</a>
+          </div>
+          <div className="pool">
+            {sorted.map((m) => {
+              const exempt = m.role === 'owner' && !ownerPays;
+              return (
+                <div className="seat-mini" key={m.id}>
+                  <Avatar name={m.display_name} size={36} />
+                  <div className="seat-main">
+                    <div className="seat-name">
+                      <b>{m.display_name}</b>
+                      <span className={'tag role-' + m.role}>{t('role_' + m.role)}</span>
+                    </div>
+                  </div>
+                  {perSeat != null && (
+                    <span className="small muted">{exempt ? t('seat_exempt') : fmtMoney(perSeat, ws.currency)}</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {isAdmin && free > 0 && (
+            <button className="btn btn-ghost full" onClick={onInvite}><Icon name="plus" size={16} />{t('invite_member')}</button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ cobranças mensais
+
+function Billing({ ws, members, me, isAdmin }) {
+  const [month, setMonth] = useState(currentMonthKey);
+  const [rows, setRows] = useState([]);
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('seat_payments')
+      .select('id, member_id, status, amount, paid_at, note')
+      .eq('workspace_id', ws.id)
+      .eq('month_key', month);
+    if (error) setError(errText(error));
+    setRows(data || []);
+  }, [ws.id, month]);
+  useEffect(() => { load(); }, [load]);
+
+  const { perSeat, ownerPays } = seatSplit(ws);
+  const payMap = useMemo(() => new Map(rows.map((r) => [r.member_id, r])), [rows]);
+  const payingMembers = useMemo(() => members.filter((m) => !(m.role === 'owner' && !ownerPays)), [members, ownerPays]);
+  const paidCount = payingMembers.filter((m) => payMap.get(m.id)?.status === 'paid').length;
+  const received = perSeat != null ? paidCount * perSeat : 0;
+  const expected = perSeat != null ? payingMembers.length * perSeat : 0;
+
+  async function togglePaid(m, nextStatus) {
+    setBusy(m.id); setError('');
+    const { error } = await supabase.rpc('qv_set_seat_payment', {
+      p_workspace_id: ws.id, p_member_id: m.id, p_month_key: month, p_status: nextStatus,
+      p_amount: perSeat != null ? Number(perSeat.toFixed(2)) : null,
+    });
+    setBusy(null);
+    if (error) return setError(errText(error));
+    await load();
+  }
+
+  const visibleMembers = isAdmin ? members : (me ? [me] : []);
 
   return (
     <div className="stack">
       <div className="toolbar">
-        {!isAdmin ? <p className="muted small"><Icon name="lock" size={14} /> {t('own_only')}</p> : <span />}
-        <div className="seg">
-          {[7, 30, 90].map((d) => <button key={d} className={days === d ? 'on' : ''} onClick={() => setDays(d)}>{t('days_' + d)}</button>)}
+        <div className="month-nav">
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setMonth(shiftMonthKey(month, -1))} aria-label={t('prev_month')}>
+            <Icon name="back" size={15} />
+          </button>
+          <strong className="month-title">{fmtMonthKey(month, locale())}</strong>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setMonth(shiftMonthKey(month, 1))} aria-label={t('next_month')}>
+            <Icon name="right" size={15} />
+          </button>
+        </div>
+        {ws.billing_day && (
+          <span className="tag soft"><Icon name="clock" size={14} /> {t('billing_day_val', { d: ws.billing_day })}</span>
+        )}
+      </div>
+
+      {isAdmin && (
+        <div className="kpis">
+          <Kpi icon="check" tone="ok" label={t('k_received')} value={perSeat != null ? fmtMoney(received, ws.currency) : '—'} />
+          <Kpi icon="wallet" tone="indigo" label={t('k_expected')} value={perSeat != null ? fmtMoney(expected, ws.currency) : '—'} />
+          <Kpi icon="users" tone="teal" label={t('k_paid_seats')} value={`${paidCount}/${payingMembers.length}`} />
+          <Kpi icon="clock" tone="violet" label={t('billing_day')} value={ws.billing_day ? t('billing_day_short', { d: ws.billing_day }) : '—'} />
+        </div>
+      )}
+
+      {(ws.payment_info || isAdmin) && (
+        <div className="card link-card">
+          <span className="kpi-ico emerald"><Icon name="wallet" size={19} /></span>
+          <div className="link-main">
+            <b>{t('payment_info')}</b>
+            {ws.payment_info ? (
+              <div className="keybox"><code>{ws.payment_info}</code><CopyButton text={ws.payment_info} className="btn btn-sm btn-primary" /></div>
+            ) : (
+              <small className="muted">{t('payment_info_empty')} <a href={`#/w/${ws.id}/settings`}>{t('ov_add_desc')}</a></small>
+            )}
+          </div>
+        </div>
+      )}
+
+      <ErrorBox error={error} />
+
+      <div className="card">
+        <div className="card-head">
+          <h3>{isAdmin ? t('billing_members_title') : t('billing_my_title')}</h3>
+          <span className="muted small">{perSeat != null ? t('per_seat', { v: fmtMoney(perSeat, ws.currency) }) : t('mk_price_free')}</span>
+        </div>
+        <div className="seats">
+          {visibleMembers.map((m) => {
+            const exempt = m.role === 'owner' && !ownerPays;
+            const rec = payMap.get(m.id);
+            const paid = rec?.status === 'paid';
+            return (
+              <div className="seat" key={m.id}>
+                <Avatar name={m.display_name} size={42} />
+                <div className="seat-main">
+                  <div className="seat-name">
+                    <b>{m.display_name}</b>{m.id === me?.id && <span className="muted"> ({t('you')})</span>}
+                    <span className={'tag role-' + m.role}>{t('role_' + m.role)}</span>
+                  </div>
+                  <span className="small muted">
+                    {exempt
+                      ? t('seat_exempt')
+                      : `${perSeat != null ? fmtMoney(perSeat, ws.currency) : t('mk_price_free')}${paid && rec?.paid_at ? ` · ${t('paid_at', { d: fmtDate(rec.paid_at) })}` : ''}`}
+                  </span>
+                </div>
+                {exempt ? (
+                  <span className="pill none">{t('seat_exempt_pill')}</span>
+                ) : paid ? (
+                  <span className="pill ok dot">{t('st_paid')}</span>
+                ) : (
+                  <span className="pill warn dot">{t('st_pending')}</span>
+                )}
+                {isAdmin && !exempt && (
+                  <button type="button" className={'btn btn-sm ' + (paid ? 'btn-ghost' : 'btn-primary')} disabled={busy === m.id}
+                    onClick={() => togglePaid(m, paid ? 'pending' : 'paid')}>
+                    {paid ? t('mark_pending') : t('mark_paid')}
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
-      {!stats ? <div className="muted">{t('loading')}</div> : (
-        <>
-          <div className="kpis">
-            <Kpi icon="zap" tone="teal" label={t('k_tokens')} value={fmtNum(stats.total)} />
-            <Kpi icon="activity" tone="indigo" label={t('k_calls')} value={fmtNum(stats.calls)} />
-            <Kpi icon="users" tone="violet" label={t('k_seats')} value={`${seats}/${ws.max_members}`} />
-            <Kpi icon="gauge" tone={lowCls || 'slate'} label={t('k_low_quota')} value={stats.lowest == null ? '—' : `${Math.round(stats.lowest)}%`} />
-          </div>
-          {stats.total === 0 && stats.memberRows.length === 0 ? (
-            <div className="card">
-              <Empty icon="plug" title={t('no_usage_title')}
-                action={<a className="btn btn-primary" href={`#/w/${ws.id}/keys`}><Icon name="key" size={16} />{t('go_keys')}</a>}>
-                {t('no_usage')}
-              </Empty>
-            </div>
-          ) : (
-            <>
-              <div className="card">
-                <div className="card-head"><h3>{t('chart_daily')}</h3><span className="muted small">{fmtNum(stats.total)} tokens</span></div>
-                <DailyChart rows={rows} days={days} />
-              </div>
-              <div className="split-2">
-                <div className="card">
-                  <div className="card-head"><h3>{t('by_member')}</h3></div>
-                  <div className="pool">
-                    {stats.memberRows.map((m) => {
-                      const share = stats.total ? (m.total / stats.total) * 100 : 0;
-                      return (
-                        <div className="pool-row" key={m.id}>
-                          <Avatar name={m.name} size={40} />
-                          <div className="pool-main">
-                            <div className="pool-top">
-                              <b>{m.name}</b>
-                              <span className="num">{fmtNum(m.total)} <small className="muted">· {t('of_pool', { n: Math.round(share) })}</small></span>
-                            </div>
-                            <div className="meter brand"><i style={{ width: `${share}%` }} /></div>
-                            <div className="pool-meta">
-                              {m.top && <span className="muted small">{t('top_model', { m: modelLabel(m.top) })}</span>}
-                              <span className="pool-pills"><QuotaPill label={t('weekly')} pct={m.weekly} /><QuotaPill label={t('five_h')} pct={m.five} /></span>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div className="card">
-                  <div className="card-head"><h3>{t('by_model')}</h3></div>
-                  <div className="models">
-                    {stats.modelRows.map((m) => (
-                      <div className="model-row" key={m.model} title={m.model}>
-                        <div className="model-top"><span>{modelLabel(m.model)}</span><b>{fmtNum(m.total)}</b></div>
-                        <div className="meter brand thin"><i style={{ width: `${(m.share * 100).toFixed(1)}%` }} /></div>
-                        <small className="muted">{Math.round(m.share * 100)}%</small>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
-        </>
-      )}
+
+      <div className="alert-box info">
+        <Icon name="send" size={17} />
+        <span>{t('billing_future_plug')}</span>
+      </div>
     </div>
   );
 }
@@ -237,7 +302,7 @@ function Kpi({ icon, tone, label, value }) {
 
 // ------------------------------------------------------------------ vagas & membros
 
-function Members({ ws, members, invites, tokens, me, role, reload, onInvite }) {
+function Members({ ws, members, invites, me, role, reload, onInvite }) {
   const isAdmin = role === 'owner' || role === 'admin';
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -251,10 +316,6 @@ function Members({ ws, members, invites, tokens, me, role, reload, onInvite }) {
     return true;
   };
 
-  const lastUsed = (mid) => tokens.filter((k) => k.member_id === mid && !k.revoked_at && k.last_used_at)
-    .map((k) => k.last_used_at).sort().pop();
-  const hasKeys = (mid) => tokens.some((k) => k.member_id === mid && !k.revoked_at);
-  const canSee = (m) => isAdmin || m.id === me?.id;
   const canRemove = (m) => m.role !== 'owner' && m.id !== me?.id && (role === 'owner' || (role === 'admin' && m.role === 'member'));
   const free = Math.max(0, ws.max_members - members.length - invites.length);
   const { perSeat, paying, ownerPays } = seatSplit(ws);
@@ -284,8 +345,7 @@ function Members({ ws, members, invites, tokens, me, role, reload, onInvite }) {
         </div>
         <div className="seats">
           {members.map((m) => {
-            const last = canSee(m) ? lastUsed(m.id) : undefined;
-            const fresh = last && Date.now() - new Date(last).getTime() < 30 * 60 * 1000;
+            const exempt = m.role === 'owner' && !ownerPays;
             return (
               <div className="seat" key={m.id}>
                 <Avatar name={m.display_name} size={44} />
@@ -294,9 +354,9 @@ function Members({ ws, members, invites, tokens, me, role, reload, onInvite }) {
                     <b>{m.display_name}</b>{m.id === me?.id && <span className="muted"> ({t('you')})</span>}
                     <span className={'tag role-' + m.role}>{t('role_' + m.role)}</span>
                   </div>
-                  {canSee(m) && (
-                    <span className={'conn ' + (fresh ? 'on' : last ? 'idle' : 'off')}>
-                      <i />{last ? t('active_ago', { t: timeAgo(last) }) : hasKeys(m.id) ? t('st_nodata') : t('no_machine')}
+                  {perSeat != null && (
+                    <span className="small muted">
+                      {exempt ? t('seat_exempt') : t('seat_share', { v: fmtMoney(perSeat, ws.currency) })}
                     </span>
                   )}
                 </div>
@@ -440,94 +500,14 @@ function InviteModal({ ws, role, onClose, onDone }) {
   );
 }
 
-// ------------------------------------------------------------------ chaves de coleta
-
-function Keys({ ws, members, me, isAdmin, tokens, reload }) {
-  const [label, setLabel] = useState('');
-  const [fresh, setFresh] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const names = new Map(members.map((m) => [m.id, m.display_name]));
-
-  async function generate(e) {
-    e.preventDefault();
-    setError(''); setBusy(true);
-    const { data, error } = await supabase.rpc('qv_create_token', { p_workspace_id: ws.id, p_label: label || null });
-    setBusy(false);
-    if (error) return setError(errText(error));
-    setFresh(data); setLabel(''); reload();
-  }
-
-  async function revoke(k) {
-    if (!confirm(t('confirm_revoke'))) return;
-    const { error } = await supabase.rpc('qv_revoke_token', { p_token_id: k.id });
-    if (error) setError(errText(error)); else reload();
-  }
-
-  const mine = tokens.filter((k) => k.member_id === me?.id);
-  const others = tokens.filter((k) => k.member_id !== me?.id);
-
-  const list = (rows, showMember) => rows.length === 0 ? <p className="muted">{t('no_keys')}</p> : (
-    <div className="keys">
-      {rows.map((k) => (
-        <div key={k.id} className={'key-row' + (k.revoked_at ? ' dim' : '')}>
-          <span className="kpi-ico slate"><Icon name="cpu" size={18} /></span>
-          <div className="key-main">
-            <b>{k.label || '—'}{showMember && <span className="muted"> · {names.get(k.member_id) || '—'}</span>}</b>
-            <small className="muted"><code>{k.token_prefix}…</code> · {t('col_created')} {fmtDate(k.created_at)} · {t('col_last')} {k.last_used_at ? timeAgo(k.last_used_at) : t('never')}</small>
-          </div>
-          {k.revoked_at ? <span className="pill bad">{t('revoked')}</span> : <span className="pill ok">{t('active')}</span>}
-          {!k.revoked_at && <button className="btn btn-sm btn-ghost danger" onClick={() => revoke(k)}>{t('revoke')}</button>}
-        </div>
-      ))}
-    </div>
-  );
-
-  return (
-    <div className="stack">
-      <div className="card keys-hero">
-        <div>
-          <h2>{t('keys_title')}</h2>
-          <p className="muted">{t('keys_intro')}</p>
-        </div>
-        <ol className="steps3">
-          <li><span>1</span><Icon name="key" size={20} /><b>{t('step1')}</b></li>
-          <li><span>2</span><Icon name="plug" size={20} /><b>{t('step2')}</b></li>
-          <li><span>3</span><Icon name="activity" size={20} /><b>{t('step3')}</b></li>
-        </ol>
-        <form className="key-form" onSubmit={generate}>
-          <input maxLength={80} placeholder={t('key_label_ph')} aria-label={t('key_label')} value={label} onChange={(e) => setLabel(e.target.value)} />
-          <button className="btn btn-primary" disabled={busy}><Icon name="key" size={16} />{t('generate')}</button>
-        </form>
-        <ErrorBox error={error} />
-      </div>
-
-      <div className="card"><div className="card-head"><h3>{t('my_keys')}</h3></div>{list(mine, false)}</div>
-      {isAdmin && others.length > 0 && <div className="card"><div className="card-head"><h3>{t('team_keys')}</h3></div>{list(others, true)}</div>}
-
-      {fresh && (
-        <Modal title={t('key_ready')} sub={t('key_once')} onClose={() => setFresh('')} icon="key" width={560}>
-          <div className="form">
-            <div className="keybox big"><code>{fresh}</code><CopyButton text={fresh} className="btn btn-sm btn-primary" /></div>
-            <ol className="mini-steps">
-              <li>{t('step2')}</li>
-              <li>{t('key_how')}</li>
-              <li>{t('step3')}</li>
-            </ol>
-            <div className="modal-actions"><button className="btn btn-primary" onClick={() => setFresh('')}>{t('continue')}</button></div>
-          </div>
-        </Modal>
-      )}
-    </div>
-  );
-}
-
 // ------------------------------------------------------------------ configurações
 
 function Settings({ ws, seatsUsed, reload }) {
   const [v, setV] = useState({
     name: ws.name, subscription: ws.subscription_name || '', price: ws.monthly_price ?? '', currency: ws.currency, color: ws.color,
-    category: ws.category, seats: ws.max_members, ownerPays: ws.owner_pays !== false, listed: ws.is_listed, description: ws.description || '',
+    category: ws.category, seats: ws.max_members, ownerPays: ws.owner_pays !== false,
+    billingDay: ws.billing_day ?? '', paymentInfo: ws.payment_info || '',
+    listed: ws.is_listed, description: ws.description || '',
   });
   const [error, setError] = useState('');
   const [ok, setOk] = useState(false);
@@ -536,7 +516,11 @@ function Settings({ ws, seatsUsed, reload }) {
   async function save(e) {
     e.preventDefault();
     setError(''); setOk(false); setBusy(true);
-    const { error } = await supabase.rpc('qv_update_workspace', { ...groupParams(v), p_workspace_id: ws.id });
+    const { error } = await supabase.rpc('qv_update_workspace', {
+      ...groupParams(v),
+      p_workspace_id: ws.id,
+      p_clear_billing_day: v.billingDay === '' || v.billingDay == null,
+    });
     setBusy(false);
     if (error) return setError(errText(error));
     setOk(true); reload();

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { supabase } from './supabase.js';
 import { t, errText, useLang, setLang } from './i18n.js';
-import { Logo, ErrorBox, Icon, Avatar, AvatarStack, QuotaBar } from './ui.jsx';
+import { Logo, ErrorBox, Icon, Avatar, AvatarStack } from './ui.jsx';
 
 const redirect = () => location.origin + '/app/';
 
@@ -50,13 +50,15 @@ export default function Login({ inviting }) {
           </ul>
           <div className="aside-card">
             <div className="ac-head">
-              <span className="ac-ico">GU</span>
-              <div><b>Time Dev Ultra</b><small>Google AI Ultra</small></div>
-              <span className="pill ok dot">{t('st_ok')}</span>
+              <span className="ac-ico">AF</span>
+              <div><b>Antigravity Family</b><small>Google AI Ultra</small></div>
+              <span className="pill ok dot">{t('st_active')}</span>
             </div>
-            <div className="ac-seats"><AvatarStack names={['Ana Lima', 'Bruno Reis', 'Carla Melo']} free={2} size={30} /><small>{t('seats_line', { used: 3, max: 5, free: 2 })}</small></div>
-            <QuotaBar label={t('weekly')} pct={72} />
-            <QuotaBar label={t('five_h')} pct={41} />
+            <div className="ac-seats"><AvatarStack names={['Alex', 'Ana Lima', 'Bruno Reis']} free={3} size={30} /><small>{t('seats_line', { used: 3, max: 6, free: 3 })}</small></div>
+            <div className="gc-foot">
+              <span className="small muted">{t('aside_card_split')}</span>
+              <span className="price">{t('aside_card_price')}</span>
+            </div>
           </div>
           <p className="aside-quote"><Icon name="shield" size={16} />{t('aside_quote')}</p>
         </div>

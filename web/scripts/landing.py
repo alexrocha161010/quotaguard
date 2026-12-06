@@ -1,23 +1,19 @@
 #!/usr/bin/env python3
 """Gera web/index.html (EN) e web/pt/index.html (PT) a partir do mesmo modelo."""
-import json, sys, html
+import json, sys, html, os
 
-import os
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-GH = 'https://github.com/alexrocha161010/quotaguard'
 
 ICON = {
     'seats': '<path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
-    'gauge': '<path d="M12 14l4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>',
-    'pool': '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    'compass': '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+    'link': '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
     'wallet': '<path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><path d="M16 14h.01"/>',
-    'bell': '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>',
-    'lock': '<rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
     'check': '<path d="M20 6L9 17l-5-5"/>',
+    'shield': '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
     'plus': '<path d="M12 5v14M5 12h14"/>',
     'arrow': '<path d="M5 12h14M12 5l7 7-7 7"/>',
-    'download': '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
-    'alert': '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+    'usercheck': '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M17 11l2 2 4-4"/>',
 }
 svg = lambda k: f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{ICON[k]}</svg>'
 
@@ -28,96 +24,128 @@ LOGO = ('<svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="g
 
 L = {
   'en': dict(
-    lang='en', home='/', other='/pt/', other_lang='pt-BR', other_label='Português', og_locale='en_US', og_alt='pt_BR', currency='$',
-    title='QuotaVisor — share AI plans in groups and see who uses the quota',
-    desc='Organize shared AI plans in groups with seats. See the weekly and 5-hour quota live, who is using how much of the pool, and the price per seat. Free local plugin for Antigravity.',
-    og_title='QuotaVisor — shared AI plans, without the guesswork',
-    og_desc='Groups with seats, live quota for everyone and who is using how much of the pool.',
-    nav=['How it works', 'Features', 'Privacy', 'Pricing', 'FAQ'], signin='Sign in', cta='Create a free group', cta_plugin='Install the free plugin',
-    eyebrow_b='New', eyebrow='Groups with shared seats',
-    h1='Share your AI plan with the team. <em>Know who uses the quota.</em>',
-    lead='QuotaVisor turns a shared AI subscription into a group with seats. Everyone sees the weekly and 5-hour quota live, who is using how much of the pool, and the price per seat.',
-    notes=['Free in early access', 'No card needed', 'Only numbers leave your machine'],
-    mock=dict(name='Dev team Ultra', role='Owner', seats='3 of 5 seats · 2 available', weekly='Weekly', five='5h', left='{n}% left',
-              status='Active · healthy quota', price='$50/seat', pool='Who is using the pool', toast='5h quota at 18%', toast_s='Bruno used 33% of the pool today'),
-    strip='Made for teams on', chips=['Google AI Ultra', 'Google AI Pro', 'Gemini · Claude · GPT in Antigravity'],
-    how_k='How it works', how_h='From shared login chaos to a clear group in 3 minutes',
-    how_sub='No spreadsheets, no "who burned the quota?" messages. Everyone sees the same numbers.',
-    steps=[('Create the group', 'Name it, pick the shared plan, set the monthly price. Seats show up ready to fill.'),
-           ('Invite people', 'Share an invite link or invite by e-mail. Each person takes a seat.'),
-           ('Connect the plugin', 'Each member pastes a key into the free QuotaGuard plugin. Usage and quota appear live.')],
-    feat_k='Features', feat_h='Everything a shared plan needs', feat_sub='Built for owners who share a subscription and for the people who use a seat.',
-    feats=[('seats', 'Groups with seats', 'Like a shared subscription: see who is in, which seats are free and who is pending.'),
-           ('gauge', 'Weekly and 5-hour quota, live', 'The account quota is read automatically, so everyone knows how much is left in each window.'),
-           ('pool', 'Who is using the pool', 'Each member\'s share of the tokens, with the model they use most. No more guessing.'),
-           ('wallet', 'Price per seat', 'Enter the monthly price and QuotaVisor splits it across the seats for you.'),
-           ('bell', 'Alerts before it runs out', 'In-chat warnings and notifications when the quota drops, so nobody hits the wall mid-task.'),
-           ('lock', 'Private by design', 'Only numbers leave the machine, and only after you connect a key. Never code or prompts.')],
-    priv_k='Privacy', priv_h='Numbers only. Never your work.',
-    priv_sub='The free plugin never sends anything. In a group it sends a small summary every few minutes, and only after you connect a key.',
-    priv_ok=[('What is sent:', 'token counts, model name, task type, time and quota percentage.'),
-             ('Keys you control:', 'each machine has its own key, stored hashed and revocable at any time.'),
-             ('Locked down:', 'members see only their own usage; owners and admins see the group.')],
-    priv_no=[('Never sent:', 'prompts, conversation text, code, file names or paths.')],
-    payload_c='// everything one machine sends',
-    price_k='Pricing', price_h='Start free. Bring the group when you need it.', price_sub='The plugin is free forever. Groups are free during early access.',
-    plans=[dict(name='Plugin', amount='$0', per='forever · open source (MIT)', items=['Usage by model, task and project', 'Weekly and 5-hour quota', 'In-chat and system alerts', '100% local, no account'], btn='Install the plugin', href=GH, primary=False, badge=None),
-           dict(name='Groups', amount='Free', per='during early access · up to 6 seats', items=['Everything in Plugin', 'Groups with seats and invite links', 'Live quota for every member', 'Who is using the pool', 'Price per seat'], btn='Create a free group', href='/app/', primary=True, badge='Early access')],
+    lang='en', home='/', other='/pt/', other_lang='pt-BR', other_label='Português', og_locale='en_US', og_alt='pt_BR',
+    title='QuotaVisor — split AI subscriptions in groups with clear seat control',
+    desc='Organize shared AI plans in groups with seats, showcase and transparent cost splitting. Exclude the organizer from the split or split across everyone.',
+    og_title='QuotaVisor — shared AI plans, organized by seats',
+    og_desc='Create groups with seats, publish to the showcase, approve requests and split the monthly cost cleanly.',
+    nav=['How it works', 'Features', 'Transparency', 'Pricing', 'FAQ'], signin='Sign in', cta='Create free group', cta_explore='Explore groups',
+    eyebrow_b='New', eyebrow='Shared AI groups & seats',
+    h1='Split AI subscriptions. <em>Control every seat cleanly.</em>',
+    lead='QuotaVisor organizes shared AI plans into groups with seats. Set additional spots, choose whether the admin pays or is exempt, and manage join requests in one place.',
+    notes=['1 group free forever', 'No card needed', '100% in the browser'],
+    mock=dict(
+      name='Antigravity Family', role='Owner', seats='3 of 6 seats · 3 available',
+      split_label='Split: 5 paying seats (admin exempt)', plan_total='Plan: $200/mo',
+      status='Active · open seats', price='$40/seat',
+      pool='Members in this group',
+      members=[('AL', '#0d9488', 'Alex (Admin)', 'Exempt'), ('AN', '#4f46e5', 'Ana Lima', '$40/mo'), ('BR', '#db2777', 'Bruno Reis', '$40/mo')],
+      toast='2 join requests', toast_s='People from the showcase waiting for approval',
+    ),
+    strip='Built for sharing plans like', chips=['Google AI Ultra', 'Claude Max', 'ChatGPT Pro · Cursor · Midjourney'],
+    how_k='How it works', how_h='From messy spreadsheets to an organized group in 2 minutes',
+    how_sub='No more confusion over how many spots are left or how much each person owes.',
+    steps=[('Create the group', 'Pick the AI plan, set the monthly cost and choose the additional seats (besides yours as admin).'),
+           ('Invite or list in showcase', 'Share a private invite link or publish the group in the QuotaVisor showcase to fill open seats.'),
+           ('Approve and manage seats', 'Review join requests, track occupied vs. free seats and keep group rules visible to everyone.')],
+    feat_k='Features', feat_h='Everything a shared subscription group needs', feat_sub='Made for organizers who manage seats and for members looking for a fair split.',
+    feats=[('seats', 'Additional seats, crystal clear', 'The admin automatically holds 1 seat, and you choose how many extra seats to open — no off-by-one confusion.'),
+           ('wallet', 'Flexible cost splitting', 'Divide the monthly plan across everyone or turn on "Admin exempt" so your share is split among members.'),
+           ('compass', 'Group showcase', 'List your group so logged-in QuotaVisor users can find it by category and ask to join.'),
+           ('usercheck', 'Approval before joining', 'See the requester name, email, contact and intro message before accepting them into a seat.'),
+           ('link', 'Instant invite links', 'Send a direct link for friends or teammates to join right away. Reset the link anytime.'),
+           ('shield', 'Billing alerts via WhatsApp & email (soon)', 'Track who paid each month and automate payment reminders via WhatsApp and email on paid plans.')],
+    trans_k='Transparency', trans_h='Clear math for organizers and members.',
+    trans_sub='Every group shows the exact seat count and split rule upfront, before anyone asks to join.',
+    trans_ok=[('Admin seat accounted for:', 'when you open 5 additional seats, the group has 6 total seats (1 yours + 5 for members).'),
+              ('Admin-exempt option:', 'keep 1 seat to manage the plan and split the bill across the 5 paying spots.'),
+              ('Full control:', 'remove members, change roles or rotate your invite link whenever you need.')],
+    trans_no=[('No hidden platform fee:', 'QuotaVisor does not mark up seats or process payments between members.')],
+    ex_title='Example: Antigravity Family', ex_sub='Google AI Ultra · $200/mo · 6 seats total',
+    ex_rows=[('Your seat (Admin)', 'Exempt from split'), ('5 additional seats', '$40/mo each'), ('Total collected', '$200/mo (100% covered)')],
+    price_k='Pricing', price_h='Start free with 1 group. Scale when you run more.',
+    price_sub='Create 1 group for free forever. Upgrade to Organizer (up to 3) or Pro when you manage more groups.',
+    plans=[
+      dict(name='Free', amount='$0', per='forever · 1 group as owner',
+           items=['1 active group as organizer', 'Join unlimited groups', 'Up to 20 seats per group', 'Admin-exempt split option', 'Monthly payment tracking & Pix'],
+           btn='Create free group', href='/app/', primary=False, badge=None),
+      dict(name='Organizer', amount='$5', per='per month · up to 3 groups',
+           items=['Up to 3 active groups', 'Everything in Free', 'Payment tracking & email reminders (soon)', 'WhatsApp billing integration (soon)', 'Priority showcase visibility'],
+           btn='Get started', href='/app/', primary=True, badge='Popular'),
+      dict(name='Pro', amount='$12', per='per month · unlimited groups',
+           items=['More than 3 active groups', 'Everything in Organizer', 'Automated WhatsApp & email billing', 'Monthly payment status & history', 'Priority support'],
+           btn='Talk to us', href='/app/', primary=False, badge='Coming soon'),
+    ],
     faq_h='Questions',
-    faq=[('Which editors does QuotaVisor support?', 'Antigravity today. Other AI editors are on the roadmap.'),
-         ('Does QuotaVisor read my code or prompts?', 'No. The plugin keeps everything on your machine. In a group it sends only numbers: token counts, model, task type, time and quota percentage.'),
-         ('How does the price per seat work?', 'You enter the monthly price of the plan and QuotaVisor divides it by the number of seats. It is a reference for the group: QuotaVisor does not handle payments.'),
-         ('Who is responsible for how a shared plan is used?', 'The group owner. Follow the terms of your AI provider when sharing access.'),
-         ('What happens when I remove a member?', 'Their seat is freed and their collector keys stop working right away.'),
-         ('Is the plugin really free?', 'Yes. It is open source under the MIT license and works fully offline.')],
-    final_h='See your next quota wall coming', final_sub='Create a group in a minute and invite your team with a link.',
-    foot='© 2026 QuotaVisor. Not affiliated with Google, Anthropic, OpenAI or Antigravity.',
+    faq=[('Do members need to install anything?', 'No. Everything runs in the browser at QuotaVisor — no app or extra setup needed.'),
+         ('How does the admin-exempt split work?', 'You set the additional seats for members and toggle "Exclude admin from split". You keep 1 seat to manage the subscription while the price is divided only among the additional seats.'),
+         ('Does QuotaVisor process payments?', 'No. QuotaVisor calculates the per-seat split, stores your Pix/payment instructions privately for members, and tracks who paid each month.'),
+         ('How many groups can I create for free?', 'You can organize 1 active group for free (and join as many groups as you want). Organizer unlocks up to 3 groups and Pro removes the limit.'),
+         ('What happens when I remove someone or reset the invite link?', 'Their seat opens up immediately and old invite links stop working right away.')],
+    final_h='Ready to organize your shared AI seats?', final_sub='Create your first group in under two minutes and invite your members.',
+    foot='© 2026 QuotaVisor. Not affiliated with Google, Anthropic, OpenAI or Cursor.',
   ),
   'pt': dict(
-    lang='pt-BR', home='/pt/', other='/', other_lang='en', other_label='English', og_locale='pt_BR', og_alt='en_US', currency='R$',
-    title='QuotaVisor — divida planos de IA em grupos e veja quem usa a cota',
-    desc='Organize planos de IA compartilhados em grupos com vagas. Veja a cota semanal e de 5 horas ao vivo, quem está usando quanto do pool e o valor por vaga. Plugin local gratuito para Antigravity.',
-    og_title='QuotaVisor — planos de IA compartilhados, sem adivinhação',
-    og_desc='Grupos com vagas, cota ao vivo para todos e quem está usando quanto do pool.',
-    nav=['Como funciona', 'Recursos', 'Privacidade', 'Preços', 'Dúvidas'], signin='Entrar', cta='Criar grupo grátis', cta_plugin='Instalar plugin gratuito',
-    eyebrow_b='Novo', eyebrow='Grupos com vagas compartilhadas',
-    h1='Divida seu plano de IA com o time. <em>Saiba quem usa a cota.</em>',
-    lead='O QuotaVisor transforma uma assinatura de IA compartilhada num grupo com vagas. Todo mundo vê a cota semanal e de 5 horas ao vivo, quem está usando quanto do pool e o valor por vaga.',
-    notes=['Grátis no acesso antecipado', 'Sem cartão', 'Só números saem da sua máquina'],
-    mock=dict(name='Time Dev Ultra', role='Dono', seats='3 de 5 vagas · 2 disponíveis', weekly='Semanal', five='5h', left='{n}% restante',
-              status='Ativo · cota saudável', price='R$ 250/vaga', pool='Quem está usando o pool', toast='Cota 5h em 18%', toast_s='Bruno usou 33% do pool hoje'),
-    strip='Feito para times que usam', chips=['Google AI Ultra', 'Google AI Pro', 'Gemini · Claude · GPT no Antigravity'],
-    how_k='Como funciona', how_h='Do login compartilhado bagunçado a um grupo claro em 3 minutos',
-    how_sub='Sem planilha, sem mensagem de "quem acabou com a cota?". Todo mundo vê os mesmos números.',
-    steps=[('Crie o grupo', 'Dê um nome, escolha o plano compartilhado e informe o valor mensal. As vagas aparecem prontas.'),
-           ('Convide as pessoas', 'Compartilhe um link de convite ou convide por e-mail. Cada pessoa ocupa uma vaga.'),
-           ('Conecte o plugin', 'Cada membro cola uma chave no plugin gratuito QuotaGuard. Consumo e cota aparecem ao vivo.')],
-    feat_k='Recursos', feat_h='Tudo que um plano compartilhado precisa', feat_sub='Feito para quem divide uma assinatura e para quem ocupa uma vaga.',
-    feats=[('seats', 'Grupos com vagas', 'Como uma assinatura compartilhada: veja quem está dentro, quais vagas estão livres e quem está pendente.'),
-           ('gauge', 'Cota semanal e de 5h, ao vivo', 'A cota da conta é lida automaticamente, então todos sabem quanto resta em cada janela.'),
-           ('pool', 'Quem está usando o pool', 'A fatia de tokens de cada membro, com o modelo que mais usa. Sem adivinhação.'),
-           ('wallet', 'Valor por vaga', 'Informe o valor mensal e o QuotaVisor divide pelas vagas para você.'),
-           ('bell', 'Alertas antes de acabar', 'Avisos na conversa e notificações quando a cota cai, para ninguém bater no limite no meio da tarefa.'),
-           ('lock', 'Privado por padrão', 'Só números saem da máquina, e só depois que você conecta uma chave. Nunca código ou prompts.')],
-    priv_k='Privacidade', priv_h='Só números. Nunca o seu trabalho.',
-    priv_sub='O plugin gratuito não envia nada. Num grupo ele manda um resumo pequeno a cada poucos minutos, e só depois que você conecta uma chave.',
-    priv_ok=[('O que é enviado:', 'quantidade de tokens, nome do modelo, tipo de tarefa, horário e % de cota.'),
-             ('Chaves sob seu controle:', 'cada máquina tem a própria chave, guardada com hash e revogável a qualquer momento.'),
-             ('Fechado por padrão:', 'membros veem só o próprio uso; dono e admins veem o grupo.')],
-    priv_no=[('Nunca é enviado:', 'prompts, texto das conversas, código, nomes ou caminhos de arquivos.')],
-    payload_c='// tudo que uma máquina envia',
-    price_k='Preços', price_h='Comece grátis. Traga o grupo quando precisar.', price_sub='O plugin é grátis para sempre. Grupos são grátis no acesso antecipado.',
-    plans=[dict(name='Plugin', amount='R$ 0', per='para sempre · código aberto (MIT)', items=['Uso por modelo, tarefa e projeto', 'Cota semanal e de 5 horas', 'Alertas na conversa e no sistema', '100% local, sem conta'], btn='Instalar o plugin', href=GH, primary=False, badge=None),
-           dict(name='Grupos', amount='Grátis', per='no acesso antecipado · até 6 vagas', items=['Tudo do Plugin', 'Grupos com vagas e link de convite', 'Cota ao vivo de cada membro', 'Quem está usando o pool', 'Valor por vaga'], btn='Criar grupo grátis', href='/app/', primary=True, badge='Acesso antecipado')],
+    lang='pt-BR', home='/pt/', other='/', other_lang='en', other_label='English', og_locale='pt_BR', og_alt='en_US',
+    title='QuotaVisor — controle de cotas e rateio para assinaturas de IA',
+    desc='Organize assinaturas compartilhadas de IA em grupos com vagas, vitrine e rateio transparente. Escolha se o admin entra no rateio ou dilui o custo entre os membros.',
+    og_title='QuotaVisor — controle de cotas para planos de IA em grupo',
+    og_desc='Crie grupos com vagas adicionais, divulgue na vitrine, aprove pedidos e divida o valor mensal sem dor de cabeça.',
+    nav=['Como funciona', 'Recursos', 'Transparência', 'Preços', 'Dúvidas'], signin='Entrar', cta='Criar grupo grátis', cta_explore='Explorar grupos',
+    eyebrow_b='Novo', eyebrow='Controle de cotas em grupo',
+    h1='Divida planos de IA em grupo. <em>Controle cada cota sem dor de cabeça.</em>',
+    lead='O QuotaVisor organiza assinaturas compartilhadas de IA em grupos com vagas. Defina vagas adicionais, escolha se o admin paga ou fica isento e aprove pedidos num só lugar.',
+    notes=['1 grupo grátis para sempre', 'Sem cartão de crédito', '100% no navegador'],
+    mock=dict(
+      name='Antigravity Family', role='Dono', seats='3 de 6 vagas · 3 disponíveis',
+      split_label='Rateio: 5 vagas pagantes (admin isento)', plan_total='Plano: R$ 1.000/mês',
+      status='Ativo · com vagas', price='R$ 200/vaga',
+      pool='Cotas do grupo',
+      members=[('AX', '#0d9488', 'Alex (Admin)', 'Isento'), ('AN', '#4f46e5', 'Ana Lima', 'R$ 200/mês'), ('BR', '#db2777', 'Bruno Reis', 'R$ 200/mês')],
+      toast='2 pedidos para entrar', toast_s='Pessoas da vitrine aguardando sua aprovação',
+    ),
+    strip='Feito para dividir planos como', chips=['Google AI Ultra', 'Claude Max', 'ChatGPT Pro · Cursor · Midjourney'],
+    how_k='Como funciona', how_h='Da bagunça no WhatsApp a um grupo organizado em 2 minutos',
+    how_sub='Sem planilha, sem confusão sobre quantas vagas existem ou quanto cada membro deve pagar.',
+    steps=[('Crie o grupo', 'Escolha a assinatura, informe o valor mensal, defina as vagas adicionais e marque se você entra no rateio.'),
+           ('Divulgue ou convide', 'Mande o link de convite para conhecidos ou publique na vitrine do QuotaVisor para preencher as vagas.'),
+           ('Aprove e gerencie cotas', 'Analise pedidos para entrar, acompanhe vagas ocupadas e mantenha as regras visíveis para todos.')],
+    feat_k='Recursos', feat_h='Tudo que um grupo de cotas precisa', feat_sub='Feito para quem administra a assinatura e para quem busca uma vaga com segurança.',
+    feats=[('seats', 'Vagas adicionais sem confusão', 'Você (admin) já ocupa 1 vaga automaticamente e escolhe quantas vagas adicionais quer abrir para membros.'),
+           ('wallet', 'Rateio com admin isento', 'Divida entre todas as vagas ou ative "Admin não entra no rateio" para diluir o custo só entre os pagantes.'),
+           ('compass', 'Vitrine de grupos', 'Mostre seu grupo na vitrine para quem está logado encontrar por categoria e pedir para entrar.'),
+           ('usercheck', 'Aprovação em 1 clique', 'Veja nome, e-mail, contato e mensagem de apresentação antes de aprovar qualquer pessoa no grupo.'),
+           ('link', 'Link de convite direto', 'Compartilhe um link único para amigos ocuparem uma vaga livre. Gere um novo link a qualquer momento.'),
+           ('shield', 'Cobranças por WhatsApp e e-mail (em breve)', 'Controle quem pagou no mês e automatize lembretes de cobrança via WhatsApp e e-mail nos planos pagos.')],
+    trans_k='Transparência', trans_h='Conta fechada e clara para dono e membros.',
+    trans_sub='Cada grupo mostra exatamente quantas vagas existem e como o rateio é calculado antes de qualquer pedido.',
+    trans_ok=[('Vaga do admin considerada:', 'ao abrir 5 vagas adicionais, o grupo tem 6 vagas no total (1 sua + 5 para membros).'),
+              ('Opção de admin isento:', 'fique com 1 vaga para gerenciar a conta e divida o valor só entre as 5 vagas pagantes.'),
+              ('Controle total:', 'remova membros, promova admins ou troque o link de convite quando quiser.')],
+    trans_no=[('Sem taxa escondida:', 'o QuotaVisor não cobra comissão por vaga nem retém dinheiro entre participantes.')],
+    ex_title='Exemplo: Antigravity Family', ex_sub='Google AI Ultra · R$ 1.000/mês · 6 vagas no total',
+    ex_rows=[('Sua vaga (Admin)', 'Isenta do rateio'), ('5 vagas adicionais', 'R$ 200/mês cada'), ('Total rateado', 'R$ 1.000/mês (100% coberto)')],
+    price_k='Preços', price_h='Comece grátis com 1 grupo. Escale quando precisar de mais.',
+    price_sub='1 grupo grátis para sempre. Passe para Organizador (até 3) ou Pro quando administrar mais grupos.',
+    plans=[
+      dict(name='Grátis', amount='R$ 0', per='para sempre · 1 grupo como dono',
+           items=['1 grupo ativo como organizador', 'Participe de quantos grupos quiser', 'Até 20 vagas no grupo', 'Rateio com admin isento', 'Controle de pagamentos e Pix'],
+           btn='Criar grupo grátis', href='/app/', primary=False, badge=None),
+      dict(name='Organizador', amount='R$ 19', per='por mês · até 3 grupos',
+           items=['Até 3 grupos ativos como dono', 'Tudo do plano Grátis', 'Gestão de cobranças por e-mail (em breve)', 'Integração com WhatsApp para avisos (em breve)', 'Destaque na vitrine'],
+           btn='Começar agora', href='/app/', primary=True, badge='Mais popular'),
+      dict(name='Pro', amount='R$ 49', per='por mês · mais de 3 grupos',
+           items=['Grupos ilimitados como dono', 'Tudo do plano Organizador', 'Cobrança automática via WhatsApp e e-mail', 'Controle de pagamentos e inadimplência', 'Suporte prioritário'],
+           btn='Falar com a gente', href='/app/', primary=False, badge='Em breve'),
+    ],
     faq_h='Dúvidas',
-    faq=[('Quais editores o QuotaVisor suporta?', 'O Antigravity hoje. Outros editores de IA estão no plano.'),
-         ('O QuotaVisor lê meu código ou meus prompts?', 'Não. O plugin guarda tudo na sua máquina. Num grupo ele envia só números: tokens, modelo, tipo de tarefa, horário e % de cota.'),
-         ('Como funciona o valor por vaga?', 'Você informa o valor mensal do plano e o QuotaVisor divide pelo número de vagas. É uma referência para o grupo: o QuotaVisor não processa pagamentos.'),
-         ('Quem responde pelo uso de um plano compartilhado?', 'O dono do grupo. Siga os termos do seu provedor de IA ao compartilhar o acesso.'),
-         ('O que acontece quando removo um membro?', 'A vaga fica livre e as chaves de coleta da pessoa param de funcionar na hora.'),
-         ('O plugin é grátis mesmo?', 'Sim. É código aberto (licença MIT) e funciona 100% offline.')],
-    final_h='Veja o limite da cota chegando antes de bater nele', final_sub='Crie um grupo em um minuto e convide o time com um link.',
-    foot='© 2026 QuotaVisor. Sem vínculo com Google, Anthropic, OpenAI ou Antigravity.',
+    faq=[('Os membros precisam instalar alguma coisa?', 'Não. Tudo funciona direto no navegador pelo QuotaVisor — ninguém precisa instalar nada no computador.'),
+         ('Como funciona o rateio sem o admin pagar?', 'Você define quantas vagas adicionais quer abrir e ativa "Admin não entra no rateio". Você continua ocupando 1 vaga para administrar o plano, e o valor é dividido só entre os pagantes.'),
+         ('O QuotaVisor processa pagamentos?', 'Não. O QuotaVisor calcula o valor por vaga, exibe sua chave Pix com segurança só para os membros e controla quem já pagou no mês.'),
+         ('Quantos grupos posso criar de graça?', 'Você pode criar 1 grupo ativo grátis (e participar de quantos grupos quiser). O plano Organizador libera até 3 grupos e o Pro libera grupos ilimitados.'),
+         ('O que acontece quando removo alguém ou troco o link?', 'A vaga volta a ficar disponível na hora e links antigos param de funcionar imediatamente.')],
+    final_h='Pronto para organizar as cotas do seu grupo?', final_sub='Crie seu grupo em menos de dois minutos e preencha as vagas sem dor de cabeça.',
+    foot='© 2026 QuotaVisor. Sem vínculo com Google, Anthropic, OpenAI ou Cursor.',
   ),
 }
 
@@ -126,34 +154,37 @@ def page(c):
     m = c['mock']
     faq_ld = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
         {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in c['faq']]}
-    app_ld = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "QuotaVisor",
-              "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Windows, Linux",
+    app_ld = {"@context": "https://schema.org", "@type": "WebApplication", "name": "QuotaVisor",
+              "applicationCategory": "BusinessApplication", "operatingSystem": "Web",
               "description": c['desc'], "url": "https://quotavisor.com" + c['home'],
               "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}
-    anchors = ['how', 'features', 'privacy', 'pricing', 'faq']
+    anchors = ['how', 'features', 'transparency', 'pricing', 'faq']
     nav = '\n        '.join(f'<a href="#{a}">{e(n)}</a>' for a, n in zip(anchors, c['nav']))
     notes = ''.join(f'<span>{svg("check")}{e(n)}</span>' for n in c['notes'])
     chips_c = ['#7c3aed', '#0d9488', '#4f46e5']
     chips = ''.join(f'<span class="chip"><i style="background:{col}"></i>{e(x)}</span>' for x, col in zip(c['chips'], chips_c))
     steps = '\n'.join(f'          <div class="step"><span class="n">{i}</span><h3>{e(h)}</h3><p>{e(p)}</p></div>' for i, (h, p) in enumerate(c['steps'], 1))
     feats = '\n'.join(f'          <article class="card"><div class="ico c{i}">{svg(k)}</div><h3>{e(h)}</h3><p>{e(p)}</p></article>' for i, (k, h, p) in enumerate(c['feats'], 1))
-    ok = ''.join(f'<li><b>{e(a)}</b> {e(b)}</li>' for a, b in c['priv_ok'])
-    no = ''.join(f'<li><b>{e(a)}</b> {e(b)}</li>' for a, b in c['priv_no'])
+    ok = ''.join(f'<li><b>{e(a)}</b> {e(b)}</li>' for a, b in c['trans_ok'])
+    no = ''.join(f'<li><b>{e(a)}</b> {e(b)}</li>' for a, b in c['trans_no'])
+    ex_rows = ''.join(f'<div class="q-top"><span>{e(k)}</span><b>{e(v)}</b></div>' for k, v in c['ex_rows'])
+    members_html = ''.join(
+        f'<div class="prow"><i style="background:{col}">{e(ini)}</i><span>{e(name)}</span><small>{e(val)}</small></div>'
+        for ini, col, name, val in m['members']
+    )
     plans = ''
     for p in c['plans']:
         items = ''.join(f'<li>{e(x)}</li>' for x in p['items'])
         badge = f' <span class="badge">{e(p["badge"])}</span>' if p['badge'] else ''
-        rel = ' rel="noopener"' if p['href'].startswith('http') else ''
         plans += f'''
           <article class="card plan{' featured' if p['primary'] else ''}">
             <h3>{e(p['name'])}{badge}</h3>
             <div class="amount">{e(p['amount'])}</div>
             <div class="per">{e(p['per'])}</div>
             <ul class="checks">{items}</ul>
-            <a class="btn {'btn-primary' if p['primary'] else 'btn-ghost'}" href="{p['href']}"{rel}>{e(p['btn'])}</a>
+            <a class="btn {'btn-primary' if p['primary'] else 'btn-ghost'}" href="{p['href']}">{e(p['btn'])}</a>
           </article>'''
     faq = '\n'.join(f'          <details><summary>{e(q)}</summary><p>{e(a)}</p></details>' for q, a in c['faq'])
-    left = lambda n: e(m['left'].format(n=n))
     return f'''<!doctype html>
 <html lang="{c['lang']}">
 <head>
@@ -203,30 +234,28 @@ def page(c):
           <p class="lead">{e(c['lead'])}</p>
           <div class="ctas">
             <a class="btn btn-primary" href="/app/">{svg('plus')}{e(c['cta'])}</a>
-            <a class="btn btn-ghost" href="{GH}" rel="noopener">{svg('download')}{e(c['cta_plugin'])}</a>
+            <a class="btn btn-ghost" href="/app/#/explorar">{svg('compass')}{e(c['cta_explore'])}</a>
           </div>
           <p class="note">{notes}</p>
         </div>
         <div class="stage" aria-hidden="true">
           <div class="gcard">
             <div class="gc-head">
-              <span class="gc-ico">TU</span>
+              <span class="gc-ico">AF</span>
               <div><b>{e(m['name'])}</b><span class="tags"><span class="tag v">Google AI Ultra</span><span class="tag">{e(m['role'])}</span></span></div>
             </div>
-            <div class="seats"><span class="av"><i style="background:#0d9488">AL</i><i style="background:#4f46e5">BR</i><i style="background:#db2777">CM</i><i class="free">+</i><i class="free">+</i></span>{e(m['seats'])}</div>
+            <div class="seats"><span class="av"><i style="background:#0d9488">AX</i><i style="background:#4f46e5">AN</i><i style="background:#db2777">BR</i><i class="free">+</i><i class="free">+</i></span>{e(m['seats'])}</div>
             <div class="quotas">
-              <div><div class="q-top"><span>{e(m['weekly'])}</span><b class="ok">{left(72)}</b></div><div class="bar"><i style="width:72%"></i></div></div>
-              <div><div class="q-top"><span>{e(m['five'])}</span><b class="warn">{left(18)}</b></div><div class="bar warn"><i style="width:18%"></i></div></div>
+              <div class="q-top"><span>{e(m['plan_total'])}</span></div>
+              <div class="q-top"><span>{e(m['split_label'])}</span></div>
             </div>
             <div class="gc-foot"><span class="pill">{e(m['status'])}</span><span class="price">{e(m['price'])}</span></div>
           </div>
           <div class="float pool">
             <h4>{e(m['pool'])}</h4>
-            <div class="prow"><i style="background:#0d9488">AL</i><span>Ana</span><small>57%</small><div class="bar brand"><i style="width:57%"></i></div></div>
-            <div class="prow"><i style="background:#4f46e5">BR</i><span>Bruno</span><small>33%</small><div class="bar brand"><i style="width:33%"></i></div></div>
-            <div class="prow"><i style="background:#db2777">CM</i><span>Carla</span><small>10%</small><div class="bar brand"><i style="width:10%"></i></div></div>
+            {members_html}
           </div>
-          <div class="float toast"><span>{svg('alert')}</span><div><b>{e(m['toast'])}</b><small>{e(m['toast_s'])}</small></div></div>
+          <div class="float toast"><span>{svg('usercheck')}</span><div><b>{e(m['toast'])}</b><small>{e(m['toast_s'])}</small></div></div>
         </div>
       </div>
     </section>
@@ -251,25 +280,23 @@ def page(c):
       </div>
     </section>
 
-    <section id="privacy">
+    <section id="transparency">
       <div class="wrap split">
         <div>
-          <span class="kicker">{e(c['priv_k'])}</span>
-          <h2>{e(c['priv_h'])}</h2>
-          <p class="sub">{e(c['priv_sub'])}</p>
+          <span class="kicker">{e(c['trans_k'])}</span>
+          <h2>{e(c['trans_h'])}</h2>
+          <p class="sub">{e(c['trans_sub'])}</p>
           <ul class="checks">{ok}</ul>
           <ul class="checks never" style="margin-top:16px">{no}</ul>
         </div>
         <div class="privacy-box">
-<pre class="payload"><span class="c">{e(c['payload_c'])}</span>
-{{
-  <span class="k">"model"</span>: <span class="s">"gemini-3-pro"</span>,
-  <span class="k">"category"</span>: <span class="s">"code"</span>,
-  <span class="k">"input_tokens"</span>: 1200,
-  <span class="k">"output_tokens"</span>: 300,
-  <span class="k">"bucket_start"</span>: <span class="s">"2026-12-06T12:00Z"</span>,
-  <span class="k">"quota"</span>: {{ <span class="k">"weekly"</span>: 72.5 }}
-}}</pre>
+          <div class="gc-head">
+            <span class="gc-ico">AF</span>
+            <div><b>{e(c['ex_title'])}</b><span class="tags"><span class="tag v">{e(c['ex_sub'])}</span></span></div>
+          </div>
+          <div class="quotas">
+            {ex_rows}
+          </div>
         </div>
       </div>
     </section>
@@ -298,7 +325,7 @@ def page(c):
           <p class="sub">{e(c['final_sub'])}</p>
           <div class="ctas">
             <a class="btn btn-primary" href="/app/">{svg('plus')}{e(c['cta'])}</a>
-            <a class="btn btn-ghost" href="{GH}" rel="noopener">{svg('download')}{e(c['cta_plugin'])}</a>
+            <a class="btn btn-ghost" href="/app/#/explorar">{svg('compass')}{e(c['cta_explore'])}</a>
           </div>
         </div>
       </div>
@@ -309,7 +336,7 @@ def page(c):
     <div class="wrap">
       <span>{e(c['foot'])}</span>
       <nav aria-label="Footer">
-        <a href="{GH}" rel="noopener">GitHub</a>
+        <a href="/app/#/explorar">{e(c['cta_explore'])}</a>
         <a href="{c['other']}" hreflang="{c['other_lang']}">{c['other_label']}</a>
         <a href="/app/">{e(c['signin'])}</a>
       </nav>

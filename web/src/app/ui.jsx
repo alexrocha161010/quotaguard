@@ -3,12 +3,7 @@ import { t, locale } from './i18n.js';
 
 // ------------------------------------------------------------------ formatação
 
-export const fmtNum = (n) =>
-  new Intl.NumberFormat(locale(), { notation: n >= 10000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(n || 0);
-
 export const fmtDate = (d) => (d ? new Date(d).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) : t('never'));
-
-export const fmtDay = (d) => new Date(d + 'T12:00:00').toLocaleDateString(locale(), { day: '2-digit', month: 'short' });
 
 export const fmtMoney = (v, currency = 'BRL') =>
   new Intl.NumberFormat(locale(), { style: 'currency', currency, maximumFractionDigits: v % 1 ? 2 : 0 }).format(v);
@@ -21,27 +16,6 @@ export function timeAgo(d) {
   if (s < 3600) return rtf.format(-Math.round(s / 60), 'minute');
   if (s < 86400) return rtf.format(-Math.round(s / 3600), 'hour');
   return rtf.format(-Math.round(s / 86400), 'day');
-}
-
-// "gemini-4-hydrogen-tiered-high" → "Gemini 4 Hydrogen (High)"; "claude-sonnet-4-5" → "Claude Sonnet 4.5".
-const UPPER = new Set(['gpt', 'ai', 'oss', 'xl']);
-const TIERS = new Set(['high', 'low', 'medium', 'max', 'mini', 'thinking', 'fast']);
-const DROP = new Set(['tiered', 'models', 'latest', 'model']);
-export function modelLabel(raw) {
-  if (!raw) return '—';
-  const parts = String(raw).replace(/^models\//, '').split(/[-_/\s]+/).filter((p) => p && !DROP.has(p.toLowerCase()));
-  const words = [];
-  const tiers = [];
-  for (const p of parts) {
-    const low = p.toLowerCase();
-    if (/^\d+$/.test(p) && words.length && /^\d+(\.\d+)?$/.test(words[words.length - 1])) {
-      words[words.length - 1] += '.' + p; // 4-5 → 4.5
-    } else if (TIERS.has(low) && words.length) {
-      tiers.push(low[0].toUpperCase() + low.slice(1));
-    } else if (UPPER.has(low)) words.push(low.toUpperCase());
-    else words.push(/^\d/.test(p) ? p : low[0].toUpperCase() + low.slice(1));
-  }
-  return words.join(' ') + (tiers.length ? ` (${tiers.join(', ')})` : '');
 }
 
 // ------------------------------------------------------------------ cores
@@ -173,32 +147,10 @@ export function ErrorBox({ error }) {
   return <div className="alert-box bad" role="alert">{error}</div>;
 }
 
-const level = (pct) => (pct == null ? 'none' : pct < 10 ? 'bad' : pct < 25 ? 'warn' : 'ok');
-
-export function QuotaPill({ pct, label }) {
-  if (pct == null) return <span className="pill none">{label ? `${label} · ` : ''}—</span>;
-  const n = Math.round(Number(pct));
-  return <span className={'pill ' + level(n)}>{label ? `${label} · ` : ''}{t('left', { n })}</span>;
-}
-
-export function QuotaBar({ label, pct }) {
-  const n = pct == null ? null : Math.round(Number(pct));
-  return (
-    <div className="qbar">
-      <div className="qbar-top"><span>{label}</span><b className={level(n)}>{n == null ? '—' : t('left', { n })}</b></div>
-      <div className={'meter ' + level(n)}><i style={{ width: `${n ?? 0}%` }} /></div>
-    </div>
-  );
-}
-
-export function StatusPill({ status, weekly, five }) {
+export function GroupStatusPill({ status, free }) {
   if (status === 'suspended') return <span className="pill bad dot">{t('st_suspended')}</span>;
-  const vals = [weekly, five].filter((v) => v != null).map(Number);
-  if (!vals.length) return <span className="pill none dot">{t('st_nodata')}</span>;
-  const n = Math.round(Math.min(...vals));
-  if (n < 10) return <span className="pill bad dot">{t('st_bad', { n })}</span>;
-  if (n < 25) return <span className="pill warn dot">{t('st_warn', { n })}</span>;
-  return <span className="pill ok dot">{t('st_ok')}</span>;
+  if (free <= 0) return <span className="pill none dot">{t('mk_full_pill')}</span>;
+  return <span className="pill ok dot">{t('st_active')}</span>;
 }
 
 export function CopyButton({ text, label, className = 'btn btn-sm' }) {
@@ -258,75 +210,6 @@ export function Empty({ icon, title, children, action }) {
       <h3>{title}</h3>
       <p className="muted">{children}</p>
       {action}
-    </div>
-  );
-}
-
-// Área por dia com gradiente e tooltip; dias sem uso viram zero.
-export function DailyChart({ rows, days }) {
-  const [hover, setHover] = useState(null);
-  const byDay = new Map();
-  for (const r of rows) byDay.set(r.day, (byDay.get(r.day) || 0) + r.total);
-  const series = [];
-  const today = new Date();
-  for (let i = days - 1; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const key = d.toLocaleDateString('en-CA');
-    series.push({ day: key, total: byDay.get(key) || 0 });
-  }
-  const max = Math.max(1, ...series.map((s) => s.total)) * 1.12;
-  const W = 1000, H = 250, L = 58, R = 16, B = 28, T = 12;
-  const iw = W - L - R, ih = H - B - T;
-  const x = (i) => L + (series.length === 1 ? iw / 2 : (i / (series.length - 1)) * iw);
-  const y = (v) => T + ih - (v / max) * ih;
-  const line = series.map((s, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(s.total).toFixed(1)}`).join(' ');
-  const area = `${line} L${x(series.length - 1)},${T + ih} L${x(0)},${T + ih} Z`;
-  const labelEvery = Math.ceil(series.length / 7);
-  const ticks = [0, 1 / 3, 2 / 3, 1].map((f) => (max / 1.12) * f);
-  const h = hover == null ? null : series[hover];
-
-  return (
-    <div className="chart-wrap">
-      <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('chart_daily')}
-        onMouseLeave={() => setHover(null)}
-        onMouseMove={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          const px = ((e.clientX - r.left) / r.width) * W;
-          const i = Math.round(((px - L) / iw) * (series.length - 1));
-          setHover(Math.max(0, Math.min(series.length - 1, i)));
-        }}>
-        <defs>
-          <linearGradient id="qva" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#14b8a6" stopOpacity=".28" /><stop offset="1" stopColor="#14b8a6" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="qvl" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#14b8a6" /><stop offset="1" stopColor="#4f46e5" />
-          </linearGradient>
-        </defs>
-        {ticks.map((v, i) => (
-          <g key={i}>
-            <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="grid" />
-            <text x={L - 8} y={y(v) + 4} textAnchor="end" className="axis">{fmtNum(Math.round(v))}</text>
-          </g>
-        ))}
-        <path d={area} fill="url(#qva)" />
-        <path d={line} fill="none" stroke="url(#qvl)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-        {series.map((s, i) => (i % labelEvery === 0 || i === series.length - 1) && (series.length - 1 - i >= labelEvery / 2 || i === series.length - 1) && (
-          <text key={s.day} x={x(i)} y={H - 6} textAnchor={i === 0 ? 'start' : i === series.length - 1 ? 'end' : 'middle'} className="axis">{fmtDay(s.day)}</text>
-        ))}
-        {h && (
-          <g>
-            <line x1={x(hover)} x2={x(hover)} y1={T} y2={T + ih} className="cursor" />
-            <circle cx={x(hover)} cy={y(h.total)} r="5" fill="#fff" stroke="#0d9488" strokeWidth="2.5" />
-          </g>
-        )}
-      </svg>
-      {h && (
-        <div className="tip" style={{ left: `${(x(hover) / W) * 100}%` }}>
-          <span>{fmtDay(h.day)}</span><b>{fmtNum(h.total)} tokens</b>
-        </div>
-      )}
     </div>
   );
 }

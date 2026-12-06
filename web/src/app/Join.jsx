@@ -24,7 +24,7 @@ export default function Join({ code }) {
     setBusy(false);
     if (error) return setError(errText(error));
     await reload();
-    location.hash = `#/w/${data}/keys`;
+    location.hash = `#/w/${data}`;
   }
 
   if (p === undefined) return <div className="center muted">{t('loading')}</div>;

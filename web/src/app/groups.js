@@ -14,3 +14,19 @@ export function seatSplit(g) {
   const perSeat = price != null && paying > 0 ? price / paying : null;
   return { total, additional: Math.max(0, total - 1), ownerPays, paying, price, perSeat };
 }
+
+export function currentMonthKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function shiftMonthKey(key, delta) {
+  const [y, m] = key.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function fmtMonthKey(key, loc) {
+  const [y, m] = key.split('-').map(Number);
+  return new Date(y, m - 1, 15).toLocaleDateString(loc, { month: 'long', year: 'numeric' });
+}

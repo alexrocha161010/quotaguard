@@ -30,6 +30,7 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [recovery, setRecovery] = useState(false);
   const [groups, setGroups] = useState(null);
+  const [plan, setPlan] = useState(null);
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState('');
   const [requests, setRequests] = useState([]);
@@ -47,14 +48,19 @@ export default function App() {
   }, []);
 
   const loadGroups = useCallback(async () => {
-    const [{ data }, { data: rq }] = await Promise.all([supabase.rpc('qv_my_workspaces'), supabase.rpc('qv_my_join_requests')]);
+    const [{ data }, { data: rq }, { data: pl }] = await Promise.all([
+      supabase.rpc('qv_my_workspaces'),
+      supabase.rpc('qv_my_join_requests'),
+      supabase.rpc('qv_my_plan'),
+    ]);
     setGroups(data || []);
     setRequests(rq || []);
+    setPlan(pl || null);
   }, []);
 
   const userId = session?.user?.id;
   useEffect(() => {
-    if (!userId) { setReady(false); setIsAdmin(false); setGroups(null); return; }
+    if (!userId) { setReady(false); setIsAdmin(false); setGroups(null); setPlan(null); return; }
     let alive = true;
     (async () => {
       await supabase.rpc('qv_accept_invites');
@@ -67,7 +73,7 @@ export default function App() {
     return () => { alive = false; };
   }, [userId, loadGroups]);
 
-  const ctx = useMemo(() => ({ groups, requests, reload: loadGroups, openCreate: () => setCreating(true) }), [groups, requests, loadGroups]);
+  const ctx = useMemo(() => ({ groups, requests, plan, reload: loadGroups, openCreate: () => setCreating(true) }), [groups, requests, plan, loadGroups]);
 
   if (session === undefined) return <div className="center muted">{t('loading')}</div>;
   if (!session) return <Login inviting={!!localStorage.getItem('qv_join')} />;
@@ -105,10 +111,7 @@ function Topbar({ email, isAdmin, section, query, setQuery, lang }) {
 
   const alerts = [];
   for (const g of list) {
-    const vals = [g.weekly_pct, g.five_pct].filter((v) => v != null).map(Number);
-    const low = vals.length ? Math.min(...vals) : null;
-    if (low != null && low < 25) alerts.push({ g, kind: low < 10 ? 'bad' : 'warn', text: t('notif_low', { n: Math.round(low) }) });
-    if (g.scope === 'team' && g.pending_invites > 0) alerts.push({ g, kind: 'info', text: t('notif_invites', { n: g.pending_invites }) });
+    if (g.scope === 'team' && g.pending_invites > 0) alerts.push({ g, kind: 'info', href: `#/w/${g.id}/members`, text: t('notif_invites', { n: g.pending_invites }) });
     if (g.pending_requests > 0) alerts.unshift({ g, kind: 'info', href: `#/w/${g.id}/members`, text: t(g.pending_requests === 1 ? 'notif_requests_1' : 'notif_requests', { n: g.pending_requests }) });
   }
   for (const r of requests || []) {
