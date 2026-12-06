@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase.js';
 import { t, errText } from './i18n.js';
 import { useGroups } from './groups.js';
-import { GroupFields } from './Home.jsx';
+import { GroupFields, groupParams } from './Home.jsx';
+import { JoinRequests } from './Market.jsx';
 import {
   ErrorBox, QuotaPill, CopyButton, DailyChart, fmtNum, fmtDate, fmtMoney, timeAgo, modelLabel,
   Icon, Avatar, GroupIcon, StatusPill, Modal, Dropdown, Empty,
@@ -24,7 +25,7 @@ export default function Workspace({ id, tab, userId }) {
 
   const reload = useCallback(async () => {
     const [{ data: w }, { data: m }] = await Promise.all([
-      supabase.from('workspaces').select('id, name, plan, status, max_members, subscription_name, monthly_price, currency, color').eq('id', id).maybeSingle(),
+      supabase.from('workspaces').select('id, name, plan, status, max_members, subscription_name, monthly_price, currency, color, category, is_listed, description').eq('id', id).maybeSingle(),
       supabase.from('workspace_members').select('id, user_id, display_name, role, status, created_at').eq('workspace_id', id).order('created_at'),
     ]);
     if (!w) return setMissing(true);
@@ -84,7 +85,7 @@ export default function Workspace({ id, tab, userId }) {
       {cur === 'members' && <Members ws={ws} members={members} invites={invites} tokens={tokens} me={me} role={role}
         reload={reloadAll} onInvite={() => setInviting(true)} />}
       {cur === 'keys' && <Keys ws={ws} members={everyone} me={me} isAdmin={isAdmin} tokens={tokens} reload={reload} />}
-      {cur === 'settings' && isAdmin && <Settings ws={ws} reload={reloadAll} />}
+      {cur === 'settings' && isAdmin && <Settings ws={ws} seatsUsed={used} reload={reloadAll} />}
 
       {inviting && <InviteModal ws={ws} role={role} onClose={() => setInviting(false)} onDone={reloadAll} />}
     </div>
@@ -261,6 +262,7 @@ function Members({ ws, members, invites, tokens, me, role, reload, onInvite }) {
   return (
     <div className="stack">
       <ErrorBox error={error} />
+      {isAdmin && <JoinRequests ws={ws} free={free} onChange={reload} />}
       {isAdmin && <InviteLinkCard ws={ws} />}
       {perSeat != null && (
         <div className="card price-card">
@@ -519,9 +521,10 @@ function Keys({ ws, members, me, isAdmin, tokens, reload }) {
 
 // ------------------------------------------------------------------ configurações
 
-function Settings({ ws, reload }) {
+function Settings({ ws, seatsUsed, reload }) {
   const [v, setV] = useState({
     name: ws.name, subscription: ws.subscription_name || '', price: ws.monthly_price ?? '', currency: ws.currency, color: ws.color,
+    category: ws.category, seats: ws.max_members, listed: ws.is_listed, description: ws.description || '',
   });
   const [error, setError] = useState('');
   const [ok, setOk] = useState(false);
@@ -530,10 +533,7 @@ function Settings({ ws, reload }) {
   async function save(e) {
     e.preventDefault();
     setError(''); setOk(false); setBusy(true);
-    const { error } = await supabase.rpc('qv_update_workspace', {
-      p_workspace_id: ws.id, p_name: v.name, p_subscription_name: v.subscription || null,
-      p_monthly_price: v.price === '' ? null : Number(v.price), p_currency: v.currency, p_color: v.color,
-    });
+    const { error } = await supabase.rpc('qv_update_workspace', { ...groupParams(v), p_workspace_id: ws.id });
     setBusy(false);
     if (error) return setError(errText(error));
     setOk(true); reload();
@@ -543,7 +543,7 @@ function Settings({ ws, reload }) {
     <div className="split-2 settings">
       <form className="card form pad-lg" onSubmit={save}>
         <h2>{t('settings_title')}</h2>
-        <GroupFields v={v} set={setV} />
+        <GroupFields v={v} set={setV} seatsMin={Math.max(2, seatsUsed)} />
         <ErrorBox error={error} />
         <div className="row-end">
           {ok && <span className="saved"><Icon name="check" size={15} />{t('adm_saved')}</span>}

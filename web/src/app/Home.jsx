@@ -4,11 +4,10 @@ import { t, errText, locale } from './i18n.js';
 import { useGroups } from './groups.js';
 import {
   ErrorBox, Icon, Modal, AvatarStack, GroupIcon, QuotaBar, StatusPill, fmtNum, fmtMoney, GROUP_COLORS, timeAgo,
+  Combobox, Select, Stepper, Toggle,
 } from './ui.jsx';
+import { CATEGORIES, SERVICES } from './catalog.js';
 
-export const PLAN_SUGGESTIONS = [
-  'Google AI Ultra', 'Google AI Pro', 'Claude Max', 'Claude Pro', 'ChatGPT Pro', 'ChatGPT Plus', 'Cursor Pro', 'Cursor Ultra', 'GitHub Copilot',
-];
 
 export default function Home({ query }) {
   const { groups, openCreate } = useGroups();
@@ -25,7 +24,10 @@ export default function Home({ query }) {
         </div>
         <h1>{t('empty_title')}</h1>
         <p className="muted">{t('empty_body')}</p>
-        <button className="btn btn-primary btn-lg" onClick={openCreate}><Icon name="plus" />{t('empty_cta')}</button>
+        <div className="he-cta">
+          <button className="btn btn-primary btn-lg" onClick={openCreate}><Icon name="plus" />{t('empty_cta')}</button>
+          <a className="btn btn-lg" href="#/explorar"><Icon name="compass" />{t('explore_cta')}</a>
+        </div>
         <p className="muted small"><Icon name="link" size={14} /> {t('empty_join')}</p>
       </div>
     );
@@ -98,28 +100,47 @@ function GroupCard({ g }) {
 }
 
 // Campos compartilhados entre "criar grupo" e configurações.
-export function GroupFields({ v, set, withDisplay }) {
+export function GroupFields({ v, set, withDisplay, seatsMin = 2 }) {
   const field = (k) => (e) => set({ ...v, [k]: e.target.value });
+  const groups = CATEGORIES.map((c) => ({ id: c.id, label: t('cat_' + c.id), icon: c.icon, items: SERVICES.filter((s) => s.category === c.id) }));
+  const seats = Number(v.seats) || 0;
+  const perSeat = v.price !== '' && seats ? Number(v.price) / seats : null;
   return (
     <>
       <label>{t('group_name')}
         <input required maxLength={80} autoFocus placeholder={t('group_name_ph')} value={v.name} onChange={field('name')} />
       </label>
-      <label>{t('subscription')}
-        <input maxLength={60} list="qv-plans" placeholder={t('subscription_ph')} value={v.subscription} onChange={field('subscription')} />
-        <datalist id="qv-plans">{PLAN_SUGGESTIONS.map((p) => <option key={p} value={p} />)}</datalist>
-      </label>
       <div className="row">
-        <label>{t('monthly_price')}
+        <div className="field grow">
+          <span className="field-label">{t('subscription')}</span>
+          <Combobox value={v.subscription} ariaLabel={t('subscription')} placeholder={t('subscription_ph')} groups={groups}
+            freeLabel={(x) => t('use_custom', { x })}
+            onChange={(x) => set((cur) => ({ ...cur, subscription: x }))}
+            onPick={(svc) => set((cur) => ({ ...cur, subscription: svc.name, category: svc.category }))} />
+        </div>
+        <div className="field narrow-field wide">
+          <span className="field-label">{t('category')}</span>
+          <Select value={v.category} onChange={(x) => set({ ...v, category: x })} ariaLabel={t('category')}
+            options={CATEGORIES.map((c) => ({ value: c.id, label: t('cat_' + c.id), icon: c.icon }))} />
+        </div>
+      </div>
+      <div className="row">
+        <label className="grow">{t('monthly_price')}
           <input type="number" min="0" step="0.01" inputMode="decimal" placeholder="0,00" value={v.price} onChange={field('price')} />
         </label>
-        <label className="narrow-field">{t('currency')}
-          <select value={v.currency} onChange={field('currency')}>
-            <option>BRL</option><option>USD</option><option>EUR</option>
-          </select>
-        </label>
+        <div className="field narrow-field">
+          <span className="field-label">{t('currency')}</span>
+          <Select value={v.currency} onChange={(x) => set({ ...v, currency: x })} ariaLabel={t('currency')}
+            options={[['BRL', 'Real'], ['USD', 'Dólar'], ['EUR', 'Euro']].map(([c, n]) => ({ value: c, label: c, hint: n }))} />
+        </div>
+        <div className="field narrow-field">
+          <span className="field-label">{t('max_members')}</span>
+          <Stepper value={v.seats} min={seatsMin} max={20} ariaLabel={t('max_members')} onChange={(x) => set({ ...v, seats: x })} />
+        </div>
       </div>
-      <small className="muted hint">{t('monthly_hint')}</small>
+      <small className="muted hint">
+        {perSeat != null ? t('per_seat_preview', { v: fmtMoney(perSeat, v.currency), n: seats }) : t('monthly_hint')}
+      </small>
       <div className="field">
         <span className="field-label">{t('color')}</span>
         <div className="swatches">
@@ -128,6 +149,14 @@ export function GroupFields({ v, set, withDisplay }) {
               onClick={() => set({ ...v, color: k })} aria-label={k} />
           ))}
         </div>
+      </div>
+      <div className="listing-box">
+        <Toggle checked={v.listed} onChange={(x) => set({ ...v, listed: x })} label={t('list_toggle')} hint={t('list_toggle_hint')} />
+        {v.listed && (
+          <label>{t('description')}
+            <textarea rows={3} maxLength={400} placeholder={t('description_ph')} value={v.description} onChange={field('description')} />
+          </label>
+        )}
       </div>
       {withDisplay && (
         <label>{t('your_name')}
@@ -138,10 +167,18 @@ export function GroupFields({ v, set, withDisplay }) {
   );
 }
 
+// Valores do formulário → parâmetros das RPCs.
+export const groupParams = (v) => ({
+  p_name: v.name, p_subscription_name: v.subscription || null,
+  p_monthly_price: v.price === '' ? null : Number(v.price), p_currency: v.currency, p_color: v.color,
+  p_category: v.category, p_is_listed: !!v.listed, p_description: v.description || '', p_max_members: Number(v.seats) || null,
+});
+
 export function CreateGroupModal({ onClose }) {
   const { reload } = useGroups();
   const [v, setV] = useState({
     name: '', subscription: '', price: '', currency: locale() === 'pt-BR' ? 'BRL' : 'USD', color: 'teal', display: '',
+    category: 'assistants', seats: 6, listed: false, description: '',
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -149,10 +186,7 @@ export function CreateGroupModal({ onClose }) {
   async function create(e) {
     e.preventDefault();
     setBusy(true); setError('');
-    const { data, error } = await supabase.rpc('qv_create_workspace', {
-      p_name: v.name, p_display_name: v.display || null, p_subscription_name: v.subscription || null,
-      p_monthly_price: v.price === '' ? null : Number(v.price), p_currency: v.currency, p_color: v.color,
-    });
+    const { data, error } = await supabase.rpc('qv_create_workspace', { ...groupParams(v), p_display_name: v.display || null });
     setBusy(false);
     if (error) return setError(errText(error));
     await reload();
@@ -161,7 +195,7 @@ export function CreateGroupModal({ onClose }) {
   }
 
   return (
-    <Modal title={t('new_group_title')} sub={t('new_group_sub')} onClose={onClose} icon="users">
+    <Modal title={t('new_group_title')} sub={t('new_group_sub')} onClose={onClose} icon="users" width={600}>
       <form className="form" onSubmit={create}>
         <GroupFields v={v} set={setV} withDisplay />
         <ErrorBox error={error} />

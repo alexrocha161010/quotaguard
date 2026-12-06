@@ -8,8 +8,9 @@ import Home, { CreateGroupModal } from './Home.jsx';
 import Workspace from './Workspace.jsx';
 import Join from './Join.jsx';
 import Admin from './Admin.jsx';
+import Explore, { GroupPage } from './Market.jsx';
 
-// Rotas por hash: #/ · #/w/<id>/<aba> · #/join/<código> · #/account · #/admin
+// Rotas por hash: #/ · #/explorar[/<categoria>] · #/g/<id> · #/w/<id>/<aba> · #/join/<código> · #/account · #/admin
 function useRoute() {
   const read = () => (location.hash.replace(/^#\/?/, '') || '').split('/').filter(Boolean);
   const [route, setRoute] = useState(read);
@@ -31,6 +32,7 @@ export default function App() {
   const [groups, setGroups] = useState(null);
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState('');
+  const [requests, setRequests] = useState([]);
 
   // Link de convite aberto sem login: guarda o código para depois do login.
   if (session === null && route[0] === 'join' && route[1]) localStorage.setItem('qv_join', route[1]);
@@ -45,8 +47,9 @@ export default function App() {
   }, []);
 
   const loadGroups = useCallback(async () => {
-    const { data } = await supabase.rpc('qv_my_workspaces');
+    const [{ data }, { data: rq }] = await Promise.all([supabase.rpc('qv_my_workspaces'), supabase.rpc('qv_my_join_requests')]);
     setGroups(data || []);
+    setRequests(rq || []);
   }, []);
 
   const userId = session?.user?.id;
@@ -64,7 +67,7 @@ export default function App() {
     return () => { alive = false; };
   }, [userId, loadGroups]);
 
-  const ctx = useMemo(() => ({ groups, reload: loadGroups, openCreate: () => setCreating(true) }), [groups, loadGroups]);
+  const ctx = useMemo(() => ({ groups, requests, reload: loadGroups, openCreate: () => setCreating(true) }), [groups, requests, loadGroups]);
 
   if (session === undefined) return <div className="center muted">{t('loading')}</div>;
   if (!session) return <Login inviting={!!localStorage.getItem('qv_join')} />;
@@ -76,6 +79,8 @@ export default function App() {
   else if (section === 'account') page = <Account email={session.user.email} />;
   else if (section === 'admin' && isAdmin) page = <Admin />;
   else if (section === 'join' && id) page = <Join key={id} code={id} />;
+  else if (section === 'explorar') page = <Explore key={id || 'all'} cat={id} />;
+  else if (section === 'g' && id) page = <GroupPage key={id} id={id} />;
   else if (section === 'w' && id) page = <Workspace key={id} id={id} tab={tab || 'overview'} userId={userId} />;
   else page = <Home query={query} />;
 
@@ -91,7 +96,7 @@ export default function App() {
 }
 
 function Topbar({ email, isAdmin, section, query, setQuery, lang }) {
-  const { groups, openCreate } = useGroups();
+  const { groups, requests, openCreate } = useGroups();
   const [focus, setFocus] = useState(false);
   const list = groups || [];
   const q = query.trim().toLowerCase();
@@ -104,6 +109,11 @@ function Topbar({ email, isAdmin, section, query, setQuery, lang }) {
     const low = vals.length ? Math.min(...vals) : null;
     if (low != null && low < 25) alerts.push({ g, kind: low < 10 ? 'bad' : 'warn', text: t('notif_low', { n: Math.round(low) }) });
     if (g.scope === 'team' && g.pending_invites > 0) alerts.push({ g, kind: 'info', text: t('notif_invites', { n: g.pending_invites }) });
+    if (g.pending_requests > 0) alerts.unshift({ g, kind: 'info', href: `#/w/${g.id}/members`, text: t(g.pending_requests === 1 ? 'notif_requests_1' : 'notif_requests', { n: g.pending_requests }) });
+  }
+  for (const r of requests || []) {
+    if (r.status === 'approved') alerts.push({ g: { id: r.workspace_id, name: r.workspace_name }, kind: 'ok', href: `#/w/${r.workspace_id}`, text: t('notif_approved') });
+    if (r.status === 'declined') alerts.push({ g: { id: r.workspace_id, name: r.workspace_name }, kind: 'bad', href: `#/g/${r.workspace_id}`, text: t('notif_declined') });
   }
 
   const go = (g) => { setQuery(''); location.hash = `#/w/${g.id}`; };
@@ -134,6 +144,11 @@ function Topbar({ email, isAdmin, section, query, setQuery, lang }) {
           )}
         </div>
 
+        <nav className="top-nav">
+          <a href="#/explorar" className={section === 'explorar' || section === 'g' ? 'on' : ''}><Icon name="compass" size={17} />{t('nav_explore')}</a>
+          <a href="#/" className={!section || section === 'w' ? 'on' : ''}><Icon name="users" size={17} />{t('my_groups')}</a>
+        </nav>
+
         <div className="top-right">
           <button className="btn btn-primary btn-create" onClick={openCreate}><Icon name="plus" size={17} /><span>{t('create_group')}</span></button>
 
@@ -144,7 +159,7 @@ function Topbar({ email, isAdmin, section, query, setQuery, lang }) {
           )}>
             <div className="dd-title">{t('notifications')}</div>
             {alerts.length === 0 ? <div className="dd-empty">{t('no_notifications')}</div> : alerts.map((a, i) => (
-              <a key={i} className="dd-item notif" href={`#/w/${a.g.id}/${a.kind === 'info' ? 'members' : 'overview'}`} data-close>
+              <a key={i} className="dd-item notif" href={a.href || `#/w/${a.g.id}/${a.kind === 'info' ? 'members' : 'overview'}`} data-close>
                 <span className={'nd ' + a.kind} />
                 <span><b>{a.g.name}</b><small>{a.text}</small></span>
               </a>

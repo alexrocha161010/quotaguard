@@ -93,6 +93,20 @@ const PATHS = {
   wallet: 'M20 7H5a2 2 0 0 1 0-4h13v4M3 5v14a2 2 0 0 0 2 2h15V7M16 14h.01',
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
   eye: 'M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  chat: 'M21 12a8 8 0 0 1-11.7 7.1L3 21l1.9-6.3A8 8 0 1 1 21 12z',
+  code: 'M16 18l6-6-6-6M8 6l-6 6 6 6M14 4l-4 16',
+  image: 'M3 5h18v14H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 19',
+  video: 'M2 6h14v12H2zM16 10l6-3v10l-6-3',
+  music: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  pen: 'M12 19l7-7 3 3-7 7zM18 13l-1.5-7.5L2 2l3.5 14.5L13 18zM2 2l7.6 7.6M11 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  book: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5',
+  briefcase: 'M3 7h18v13H3zM16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M3 13h18',
+  compass: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM16.2 7.8l-2.1 6.3-6.3 2.1 2.1-6.3z',
+  grid: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z',
+  clock: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2',
+  send: 'M22 2L11 13M22 2l-7 20-4-9-9-4z',
+  minus: 'M5 12h14',
+  inbox: 'M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v7H2v-7z',
   eyeoff: 'M17.9 17.9A10 10 0 0 1 12 19c-7 0-11-7-11-7a18 18 0 0 1 5.1-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 11 7 11 7a18 18 0 0 1-2.2 3.2M1 1l22 22',
 };
 
@@ -314,5 +328,153 @@ export function DailyChart({ rows, days }) {
         </div>
       )}
     </div>
+  );
+}
+
+// ------------------------------------------------------------------ seletores modernos
+
+// Lista suspensa com teclado (↑ ↓ Enter Esc) e fechamento ao clicar fora.
+function usePopup() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const f = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', f);
+    return () => document.removeEventListener('mousedown', f);
+  }, [open]);
+  return { open, setOpen, ref };
+}
+
+function scrollActive(list, i) {
+  list?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' });
+}
+
+// options: [{ value, label, icon?, hint? }]
+export function Select({ value, onChange, options, ariaLabel, className = '' }) {
+  const { open, setOpen, ref } = usePopup();
+  const [act, setAct] = useState(0);
+  const listRef = useRef(null);
+  const cur = options.find((o) => o.value === value) || options[0];
+  const pick = (o) => { onChange(o.value); setOpen(false); };
+  useEffect(() => { if (open) { const i = Math.max(0, options.indexOf(cur)); setAct(i); setTimeout(() => scrollActive(listRef.current, i)); } }, [open]); // eslint-disable-line
+  const key = (e) => {
+    if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
+      e.preventDefault();
+      if (!open) return setOpen(true);
+      const n = (act + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+      setAct(n); scrollActive(listRef.current, n);
+    } else if (e.key === 'Enter' && open) { e.preventDefault(); pick(options[act]); }
+    else if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); }
+  };
+  return (
+    <div className={'sel ' + className + (open ? ' open' : '')} ref={ref}>
+      <button type="button" className="sel-btn" aria-haspopup="listbox" aria-expanded={open} aria-label={ariaLabel}
+        onClick={() => setOpen((o) => !o)} onKeyDown={key}>
+        {cur?.icon && <Icon name={cur.icon} size={17} className="sel-ico" />}
+        <span className="sel-val">{cur?.label}</span>
+        <Icon name="chevron" size={16} className="sel-car" />
+      </button>
+      {open && (
+        <div className="sel-pop" role="listbox" ref={listRef}>
+          {options.map((o, i) => (
+            <button type="button" key={o.value} data-i={i} role="option" aria-selected={o.value === value}
+              className={'sel-opt' + (i === act ? ' act' : '') + (o.value === value ? ' on' : '')}
+              onMouseEnter={() => setAct(i)} onClick={() => pick(o)}>
+              {o.icon && <Icon name={o.icon} size={17} />}
+              <span>{o.label}{o.hint && <small>{o.hint}</small>}</span>
+              {o.value === value && <Icon name="check" size={16} className="sel-check" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Campo de texto com sugestões agrupadas; aceita texto livre.
+// groups: [{ id, label, icon, items: [{ name, color }] }]
+export function Combobox({ value, onChange, onPick, groups, placeholder, ariaLabel, freeLabel }) {
+  const { open, setOpen, ref } = usePopup();
+  const [act, setAct] = useState(0);
+  const listRef = useRef(null);
+  const q = value.trim().toLowerCase();
+  const exact = groups.some((g) => g.items.some((s) => s.name.toLowerCase() === q));
+  const shown = groups
+    .map((g) => ({ ...g, items: g.items.filter((s) => !q || exact || s.name.toLowerCase().includes(q) || g.label.toLowerCase().includes(q)) }))
+    .filter((g) => g.items.length);
+  const flat = shown.flatMap((g) => g.items);
+  const pick = (s) => { onChange(s.name); onPick?.(s); setOpen(false); };
+  useEffect(() => { setAct(0); }, [q]);
+  const key = (e) => {
+    if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
+      e.preventDefault();
+      if (!open) return setOpen(true);
+      if (!flat.length) return;
+      const n = (act + (e.key === 'ArrowDown' ? 1 : -1) + flat.length) % flat.length;
+      setAct(n); scrollActive(listRef.current, n);
+    } else if (e.key === 'Enter' && open && flat[act] && q && !exact) { e.preventDefault(); pick(flat[act]); }
+    else if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); }
+    else if (e.key === 'Tab') setOpen(false);
+  };
+  let i = -1;
+  return (
+    <div className={'sel combo' + (open ? ' open' : '')} ref={ref}>
+      <div className="sel-btn">
+        <Icon name="search" size={16} className="sel-ico" />
+        <input value={value} placeholder={placeholder} aria-label={ariaLabel} maxLength={60} role="combobox"
+          aria-expanded={open} autoComplete="off"
+          onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={key}
+          onChange={(e) => { onChange(e.target.value); setOpen(true); }} />
+        {value
+          ? <button type="button" className="sel-clear" aria-label="clear" onClick={() => { onChange(''); setOpen(true); }}><Icon name="x" size={15} /></button>
+          : <Icon name="chevron" size={16} className="sel-car" />}
+      </div>
+      {open && (
+        <div className="sel-pop tall" ref={listRef}>
+          {shown.map((g) => (
+            <div key={g.id} className="sel-group">
+              <div className="sel-gl"><Icon name={g.icon} size={14} />{g.label}</div>
+              {g.items.map((s) => {
+                i += 1;
+                const idx = i;
+                return (
+                  <button type="button" key={s.name} data-i={idx} className={'sel-opt' + (idx === act ? ' act' : '') + (s.name === value ? ' on' : '')}
+                    onMouseEnter={() => setAct(idx)} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(s)}>
+                    <span className="svc-dot" style={{ background: s.color }}>{s.name[0]}</span>
+                    <span>{s.name}</span>
+                    {s.name === value && <Icon name="check" size={16} className="sel-check" />}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+          {q && !exact && <div className="sel-free"><Icon name="plus" size={14} />{freeLabel(value.trim())}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Número com − e + (vagas).
+export function Stepper({ value, onChange, min = 1, max = 99, ariaLabel }) {
+  const v = Number(value) || min;
+  return (
+    <div className="stepper">
+      <button type="button" aria-label="-" disabled={v <= min} onClick={() => onChange(Math.max(min, v - 1))}><Icon name="minus" size={16} /></button>
+      <input type="number" min={min} max={max} value={value} aria-label={ariaLabel}
+        onChange={(e) => onChange(e.target.value === '' ? '' : Math.min(max, Math.max(min, Number(e.target.value))))} />
+      <button type="button" aria-label="+" disabled={v >= max} onClick={() => onChange(Math.min(max, v + 1))}><Icon name="plus" size={16} /></button>
+    </div>
+  );
+}
+
+export function Toggle({ checked, onChange, label, hint }) {
+  return (
+    <label className="toggle">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className="tg-track"><i /></span>
+      <span className="tg-text"><b>{label}</b>{hint && <small className="muted">{hint}</small>}</span>
+    </label>
   );
 }
