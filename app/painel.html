@@ -35,6 +35,11 @@
   .grid .card { margin-bottom: 0; }
   .grid { margin-bottom: 10px; }
   .alert { border-left: 3px solid var(--medio); background: var(--color-background-secondary, #f6f6f6); padding: 7px 10px; border-radius: 4px; margin-bottom: 6px; }
+  .alert.row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .alert-txt { flex: 1; min-width: 0; }
+  button.dismiss { border: 0; background: none; color: inherit; opacity: .45; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 3px; border-radius: 4px; }
+  button.dismiss:hover { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); }
+  .subbadge { font-size: 10px; padding: 0 5px; border-radius: 6px; border: 1px solid var(--color-border-primary, #ccc); }
   .alert.alto { border-color: #d93c3c; }
   .alert.medio { border-color: var(--pesado); }
   .alert.baixo { border-color: var(--medio); }

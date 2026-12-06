@@ -1,5 +1,5 @@
 import { App, applyDocumentTheme, applyHostStyleVariables } from '@modelcontextprotocol/ext-apps/app-with-deps';
-import { t, dayLabel, normLang, LANG_NAMES } from '../shared/i18n.mjs';
+import { t, dayLabel, normLang, LANG_NAMES, formatModelName, formatModelBase } from '../shared/i18n.mjs';
 
 const $ = (s) => document.querySelector(s);
 const fmt = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n || 0);
@@ -14,15 +14,21 @@ const TIER = { light: 'leve', medium: 'medio', heavy: 'pesado' };
 const tierName = (k) => T(`tier_${k}`);
 const catName = (k) => T(`cat_${k}`);
 const projName = (k) => (!k || k === '__none__') ? T('noProject') : k;
-const titleOf = (x) => x || T('untitled');
+const titleOf = (x, item) => {
+  if (x) return x;
+  if (item?.count > 1) return item.parentTitle ? T('subagentsOfGroup', { n: item.count, parent: item.parentTitle }) : T('subagentsGroup', { n: item.count });
+  if (item?.sub && item?.parentTitle) return T('subagentOf', { parent: item.parentTitle });
+  return T('untitled');
+};
+const alertKey = (a) => `${a.kind}|${a.conv || ''}|${a.count || 1}`;
 const PERIODOS = ['hoje', 'semana', '7d', '30d', 'tudo'];
 
-let state = { periodo: 'semana', data: null, loading: false, expand: {}, upd: null };
+let state = { periodo: 'semana', data: null, loading: false, expand: {}, upd: null, dismissed: new Set() };
 // lista completa de conversas (paginada no servidor)
 const LIST0 = { open: false, pagina: 1, tamanho: 20, categoria: '', modelo: '', projeto: '', peso: '', ordem: 'tokens', busca: '' };
 let list = { ...LIST0, data: null, loading: false };
 const EYE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>';
-const PANEL_V = '0.3.8'; // versão embutida neste HTML (comparada com a instalada)
+const PANEL_V = '0.4.0'; // versão embutida neste HTML (comparada com a instalada)
 const app = new App({ name: 'QuotaGuard', version: PANEL_V }, {});
 
 function theme(ctx) {
@@ -124,7 +130,8 @@ function days(list) {
 
 const winName = (w) => ['weekly', '5h'].includes(w) ? T(`w_${w}`) : esc(w);
 function quotaSection(q) {
-  if (!q?.groups?.length) return '';
+  if (!q?.groups?.length) return `<section class="card qcompact"><div class="qline"><span class="qtitle">${T('quotaTitle')}</span> <span class="muted sm">${T('quotaUnavailable')}</span></div></section>`;
+  const stale = q.t && (Date.now() - Date.parse(q.t) > 30 * 60_000);
   const quando = (iso) => iso ? new Date(iso).toLocaleString(LOC(), { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
   const short = { 'Gemini Models': 'Gemini', 'Claude and GPT models': 'Claude/GPT' };
   const pill = (b) => {
@@ -136,9 +143,9 @@ function quotaSection(q) {
     ${q.groups.map((g) => `<span class="qgrp"><span class="muted">${esc(short[g.name] || g.name)}</span> ${g.buckets.map(pill).join(' ')}</span>`).join('<span class="qsep">·</span>')}
     <span class="qchev">${state.expand.quota ? T('chevCollapse') : T('chevDetails')}</span>
   </button>`;
-  if (!state.expand.quota) return `<section class="card qcompact">${line}</section>`;
+  if (!state.expand.quota) return `<section class="card qcompact">${line}${stale ? `<p class="muted sm" style="margin:4px 0 0">${T('quotaStale')}</p>` : ''}</section>`;
   return `<section class="card qcompact">${line}
-    <p class="muted sm">${T('quotaReadAt', { t: dt(q.t) })}</p>
+    <p class="muted sm">${T('quotaReadAt', { t: dt(q.t) })}${stale ? ` · <span class="warnc">${T('quotaStale')}</span>` : ''}</p>
     <div class="qgrid">${q.groups.map((g) => `
       <div class="qg">
         <div class="qname">${esc(g.name || g.models[0] || '')}</div><div class="muted sm">${esc(g.models.join(', '))}</div>
@@ -195,12 +202,19 @@ function render() {
         ${d.importHistory ? '' : `<button id="hist">${T('seeHistory')}</button>`}
       </div>` : ''}
     ${quotaSection(d.quota)}
-    ${d.alerts.length ? `<section class="card"><h2>${T('savings')}</h2>${d.alerts.map((a) => `
-      <div class="alert ${a.level}">${a.title || a.conv ? `<b>${esc(titleOf(a.title))}</b> — ` : ''}${esc(T(`alert_${a.kind}`, a.vars))}</div>`).join('')}</section>` : (empty ? '' : `<section class="card"><h2>${T('savings')}</h2><p class="muted">${T('nothingUnusual')}</p></section>`)}
+    ${(() => {
+      const visibleAlerts = d.alerts.filter((a) => !state.dismissed.has(alertKey(a)));
+      if (!visibleAlerts.length) return empty ? '' : `<section class="card"><h2>${T('savings')}</h2><p class="muted">${T('nothingUnusual')}</p></section>`;
+      return `<section class="card"><h2>${T('savings')}</h2>${visibleAlerts.map((a) => `
+        <div class="alert row ${a.level}">
+          <div class="alert-txt">${a.conv && (!a.count || a.count === 1) ? `<button class="eye" data-conv="${esc(a.conv)}" title="${esc(T('seeDetails'))}">${EYE}</button> ` : ''}${a.title || a.conv ? `<b>${esc(titleOf(a.title, a))}</b> — ` : ''}${esc(T(`alert_${a.kind}`, a.vars))}</div>
+          <button class="dismiss" data-dismiss="${esc(alertKey(a))}" title="${esc(T('dismiss'))}" aria-label="${esc(T('dismiss'))}">×</button>
+        </div>`).join('')}</section>`;
+    })()}
     ${d.sentAlerts?.length ? `<section class="card"><h2>${T('alertsShown')}</h2>${d.sentAlerts.map((a) => `
-      <div class="alert ${a.kind === 'ctx300' ? 'alto' : 'medio'}"><span class="muted sm">${a.conv ? `<button class="eye" data-conv="${esc(a.conv)}" title="${esc(T('seeDetails'))}">${EYE}</button> ` : ''}${dt(a.t)} · ${esc(titleOf(a.title))}</span><br>${esc(a.text.replace(/\*\*/g, '').replace(/^[🔴🟡]\s*QuotaGuard\s*·\s*/u, ''))}</div>`).join('')}</section>` : ''}
+      <div class="alert ${a.kind === 'ctx300' ? 'alto' : 'medio'}"><span class="muted sm">${a.conv ? `<button class="eye" data-conv="${esc(a.conv)}" title="${esc(T('seeDetails'))}">${EYE}</button> ` : ''}${dt(a.t)} · ${esc(titleOf(a.title, a))}</span><br>${esc(a.text.replace(/\*\*/g, '').replace(/^[🔴🟡]\s*QuotaGuard\s*·\s*/u, ''))}</div>`).join('')}</section>` : ''}
     <section class="grid">
-      <div class="card"><h2>${T('byModel')}</h2>${bars(d.byModel, { key: 'model', filter: 'modelo' })}</div>
+      <div class="card"><h2>${T('byModel')}</h2>${bars(d.byModel, { key: 'model', filter: 'modelo', label: formatModelBase })}</div>
       <div class="card"><h2>${T('byTask')}</h2>${bars(d.byCategory, { key: 'cat', filter: 'categoria', label: catName })}</div>
     </section>
     <section class="grid">
@@ -226,8 +240,8 @@ function convRows(items) {
   return `<div class="tw"><table>
     <thead><tr><th>${T('c_conv')}</th><th>${T('c_model')}</th><th>${T('c_task')}</th><th>${T('c_complexity')}</th><th class="r">${T('c_calls')}</th><th class="r">${T('c_tokens')}</th></tr></thead>
     <tbody>${items.map((c) => `<tr>
-      <td><div class="tt"><button class="eye" data-conv="${esc(c.id)}" title="${esc(T('seeDetails'))}">${EYE}</button> ${esc(titleOf(c.title))}</div><div class="muted sm">${esc(projName(c.proj))} · ${dt(c.last)}</div></td>
-      <td><span class="tag ${TIER[c.tier]}">${tierName(c.tier)}</span> <span class="sm">${esc(c.model)}</span></td>
+      <td><div class="tt"><button class="eye" data-conv="${esc(c.id)}" title="${esc(T('seeDetails'))}">${EYE}</button> ${esc(titleOf(c.title, c))}</div><div class="muted sm">${c.sub ? `<span class="subbadge">${esc(T('subagentLabel'))}</span> · ` : ''}${esc(projName(c.proj))} · ${dt(c.last)}</div></td>
+      <td><span class="tag ${TIER[c.tier]}">${tierName(c.tier)}</span> <span class="sm" title="${esc(c.model)}">${esc(formatModelBase(c.model))}</span></td>
       <td>${esc(catName(c.cat))}</td><td>${T(`cx_${c.complexity}`)}</td>
       <td class="r">${c.calls}</td><td class="r"><b>${fmt(c.tot)}</b></td></tr>`).join('')}</tbody></table></div>`;
 }
@@ -248,7 +262,7 @@ function listSection() {
     <div class="sh"><h2>${T('allConvs')} ${Ld ? `<span class="muted sm">${T('listMeta', { n: Ld.total, t: fmt(Ld.somaTokens) })}</span>` : ''}</h2><button class="btn" id="closeList">${T('back')}</button></div>
     <div class="filters">
       <input type="search" id="busca" placeholder="${esc(T('search'))}" value="${esc(list.busca)}">
-      ${sel('categoria', T('fTask'), f.categorias, catName)}${sel('modelo', T('fModel'), f.modelos)}${sel('projeto', T('fProject'), f.projetos, projName)}${sel('peso', T('fWeight'), f.pesos, tierName)}
+      ${sel('categoria', T('fTask'), f.categorias, catName)}${sel('modelo', T('fModel'), f.modelos, formatModelName)}${sel('projeto', T('fProject'), f.projetos, projName)}${sel('peso', T('fWeight'), f.pesos, tierName)}
       <label class="fl">${T('sort')}<select data-k="ordem">${[['tokens', 'sortTokens'], ['chamadas', 'sortCalls'], ['recente', 'sortRecent'], ['nome', 'sortName']].map(([v, l]) => `<option value="${v}" ${list.ordem === v ? 'selected' : ''}>${T(l)}</option>`).join('')}</select></label>
       ${active ? `<button class="link" id="clearF">${T('clearFilters')}</button>` : ''}
     </div>
@@ -269,16 +283,28 @@ function findConv(id) {
   for (const p of pools) { const c = p.find((x) => x.id === id); if (c) return c; }
   return null;
 }
+function copyText(text) {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+  fallbackCopy(text);
+  return Promise.resolve();
+}
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.cssText = 'position:fixed;opacity:0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); } catch {}
+  ta.remove();
+}
 function openConv(id) {
   const c = findConv(id);
   const a = (state.data?.sentAlerts || []).filter((x) => x.conv === id);
-  const title = c?.title || a[0]?.title || T('convFallback');
+  const title = titleOf(c?.title || a[0]?.title, c || a[0]) || T('convFallback');
   const row = (k, v) => `<div class="mrow"><span class="muted">${k}</span><b>${v}</b></div>`;
   const html = `<div class="modal-bg" id="mbg"><div class="modal" role="dialog">
     <div class="sh"><h2>${esc(title)}</h2><button class="btn" id="mclose">${T('close')}</button></div>
     ${c ? `
       <p class="muted sm">${esc(T('lastActivity', { proj: projName(c.proj), d: dt(c.last) }))}</p>
-      ${row(T('mainModel'), `<span class="tag ${TIER[c.tier]}">${tierName(c.tier)}</span> ${esc(c.model)}`)}
+      ${row(T('mainModel'), `<span class="tag ${TIER[c.tier]}">${tierName(c.tier)}</span> ${esc(formatModelName(c.model))}`)}
       ${row(T('taskType'), esc(catName(c.cat)))}
       ${row(T('complexity'), T(`cx_${c.complexity}`))}
       ${row(T('modelCalls'), c.calls)}
@@ -287,6 +313,7 @@ function openConv(id) {
       ${row(T('cacheRow'), `${fmt(c.k)} <span class="muted sm">${T('cacheOfCtx', { p: pc(c.k / ((c.i + c.k) || 1)) })}</span>`)}
       ${row(T('maxCtx'), fmt(c.maxCtx))}
       ${row(T('fileEdits'), `${c.edits}${c.rework >= 6 ? ` <span class="warnc">${T('oneFileEdited', { n: c.rework })}</span>` : ''}`)}
+      <div class="mt"><button class="btn" id="copyHandoff">${T('copyHandoff')}</button></div>
     ` : `<p class="muted">${T('noDetails')}</p>`}
     ${a.length ? `<h2 class="mt">${T('alertsInConv')}</h2>${a.map((x) => `<div class="alert medio sm">${dt(x.t)} · ${esc(x.text.replace(/\*\*/g, '').replace(/^[🔴🟡]\s*QuotaGuard\s*·\s*/u, ''))}</div>`).join('')}` : ''}
     <p class="muted sm mt">${T('howToOpen')}</p>
@@ -294,6 +321,11 @@ function openConv(id) {
   document.body.insertAdjacentHTML('beforeend', html);
   const close = () => document.getElementById('mbg')?.remove();
   document.getElementById('mclose').onclick = close;
+  const ch = document.getElementById('copyHandoff');
+  if (ch && c) ch.onclick = () => {
+    const txt = T('handoffTemplate', { title, proj: projName(c.proj), cat: catName(c.cat), calls: c.calls, ctx: fmt(c.maxCtx) });
+    copyText(txt).then(() => toast(T('handoffCopied')));
+  };
   document.getElementById('mbg').onclick = (e) => { if (e.target.id === 'mbg') close(); };
   document.addEventListener('keydown', function esc1(e) { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', esc1); } });
 }
@@ -307,6 +339,7 @@ function toast(msg) {
 function bind() {
   document.querySelectorAll('nav button').forEach((b) => b.onclick = () => { state.periodo = b.dataset.p; list.pagina = 1; call('dados', { periodo: state.periodo }).then(() => { if (list.open) loadList(); }); });
   document.querySelectorAll('button.eye').forEach((b) => b.onclick = () => openConv(b.dataset.conv));
+  document.querySelectorAll('button.dismiss').forEach((b) => b.onclick = () => { state.dismissed.add(b.dataset.dismiss); render(); });
   document.querySelectorAll('[data-expand]').forEach((b) => b.onclick = () => { state.expand[b.dataset.expand] = !state.expand[b.dataset.expand]; render(); });
   document.querySelectorAll('li.click').forEach((li) => li.onclick = () => openList({ [li.dataset.f]: li.dataset.v }));
   const sa = $('#seeAll'); if (sa) sa.onclick = () => openList();

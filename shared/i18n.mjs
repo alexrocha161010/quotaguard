@@ -10,6 +10,8 @@ const en = {
   loading: 'Loading…', reading: 'Reading your usage…', noData: 'No data.',
   showLess: 'show less', more: '+ {n} more', seeConvs: 'See conversations: {x}', weekOf: 'week of ',
   untitled: '(untitled)', noProject: 'no project', all: 'All',
+  subagentLabel: 'subagent', subagentOf: 'Subagent of "{parent}"',
+  subagentsGroup: '{n}× untitled subagents', subagentsOfGroup: '{n}× subagents of "{parent}"',
   monitoringSince: 'Monitoring since {d}', histIncluded: ' · earlier history included', updatedAt: ' · updated at {t}',
   planTitle: 'Plan of the account signed in to Antigravity',
   // KPIs
@@ -20,6 +22,8 @@ const en = {
   quotaTitle: 'Account quota', w_weekly: 'Weekly', w_5h: '5 hours', pill_weekly: 'week', pill_5h: '5h',
   collapse: 'Collapse', seeDetails: 'See details', chevCollapse: '▾ collapse', chevDetails: '▸ details',
   quotaReadAt: 'Read from Antigravity at {t} · % = how much is left.', left: '{p}% left',
+  quotaStale: 'Quota has not updated recently (Antigravity local API idle or changed).',
+  quotaUnavailable: 'Account quota unavailable yet (waiting for Antigravity local API).',
   renews: 'renews {when} · this machine this cycle: <b>{n}</b> uncached ({c} calls)',
   quotaShared: 'Quota belongs to the whole account (everyone who uses it). Only this machine\'s share is shown here; with everyone on QuotaGuard you can compare shares.',
   // seções
@@ -43,6 +47,8 @@ const en = {
   maxCtx: 'Largest context in one call', fileEdits: 'File edits', oneFileEdited: '· one file edited {n}x',
   noDetails: 'No details for this conversation in the selected period.', alertsInConv: 'Alerts in this conversation',
   howToOpen: 'To open the conversation, find its title in the sidebar, or ask in chat "how much did I spend?": names become links there.',
+  copyHandoff: 'Copy summary for new chat', handoffCopied: 'Summary copied! Paste it into a new conversation.',
+  handoffTemplate: 'Context handoff from "{title}" ({proj}):\n- Task focus: {cat}\n- Previous thread stats: {calls} calls, max context {ctx}\n\nContinuing cleanly in a new conversation. Next step: ',
   // classificações
   tier_light: 'Light', tier_medium: 'Medium', tier_heavy: 'Heavy',
   cx_light: 'Light', cx_medium: 'Medium', cx_heavy: 'Heavy',
@@ -51,6 +57,7 @@ const en = {
   // alertas do relatório
   alert_inchada: 'Bloated conversation: context reached {ctx} over {calls} calls ({share} of the period). Starting a new conversation would have been cheaper.',
   alert_pesado_leve: 'Heavy model ({model}) on a light task ({calls} calls, {edits} edits). A medium model would do.',
+  alert_pesado_leve_group: 'Heavy model ({model}) used in {n} light subagent runs ({calls} calls, {edits} edits). A medium or light model would do.',
   alert_retrabalho: 'Rework: the same file was edited {n}x in this conversation.',
   alert_cache: 'Only {share} of context came from cache. Short conversations and switching models midway break the cache.',
   // atualização
@@ -82,6 +89,8 @@ const pt = {
   loading: 'Carregando…', reading: 'Lendo seu consumo…', noData: 'Sem dados.',
   showLess: 'mostrar menos', more: '+ {n} mais', seeConvs: 'Ver conversas: {x}', weekOf: 'semana de ',
   untitled: '(sem título)', noProject: 'sem projeto', all: 'Todos',
+  subagentLabel: 'subagente', subagentOf: 'Subagente de "{parent}"',
+  subagentsGroup: '{n}× subagentes sem título', subagentsOfGroup: '{n}× subagentes de "{parent}"',
   monitoringSince: 'Monitorando desde {d}', histIncluded: ' · histórico anterior incluído', updatedAt: ' · atualizado às {t}',
   planTitle: 'Plano da conta logada no Antigravity',
   kpiTokens: 'tokens no período', kpiNoCache: 'sem cache (input + output)', kpiCache: 'do contexto veio de cache',
@@ -90,6 +99,8 @@ const pt = {
   quotaTitle: 'Cota da conta', w_weekly: 'Semanal', w_5h: '5 horas', pill_weekly: 'semana', pill_5h: '5h',
   collapse: 'Recolher', seeDetails: 'Ver detalhes', chevCollapse: '▾ recolher', chevDetails: '▸ detalhes',
   quotaReadAt: 'Lida do Antigravity às {t} · % = quanto ainda resta.', left: 'restam {p}%',
+  quotaStale: 'Cota não atualizada recentemente (API local do Antigravity ociosa ou alterada).',
+  quotaUnavailable: 'Cota da conta ainda indisponível (aguardando API local do Antigravity).',
   renews: 'renova {when} · esta máquina neste ciclo: <b>{n}</b> sem cache ({c} chamadas)',
   quotaShared: 'A cota é da conta inteira (todas as pessoas que usam). Aqui aparece só a parte desta máquina; com todos usando o QuotaGuard, dá para comparar as partes.',
   savings: 'Onde dá para economizar', nothingUnusual: 'Nada fora do normal neste período. 👍',
@@ -110,12 +121,15 @@ const pt = {
   maxCtx: 'Maior contexto numa chamada', fileEdits: 'Edições de arquivo', oneFileEdited: '· um arquivo editado {n}x',
   noDetails: 'Sem detalhes desta conversa no período selecionado.', alertsInConv: 'Avisos nesta conversa',
   howToOpen: 'Para abrir a conversa, procure pelo título na barra lateral, ou pergunte no chat "quanto gastei?": lá os nomes viram links.',
+  copyHandoff: 'Copiar resumo para nova conversa', handoffCopied: 'Resumo copiado! Cole em uma conversa nova.',
+  handoffTemplate: 'Retomada de contexto de "{title}" ({proj}):\n- Foco / tarefa: {cat}\n- Histórico anterior: {calls} chamadas, contexto máx. {ctx}\n\nContinuando em conversa nova e limpa. Próximo passo: ',
   tier_light: 'Leve', tier_medium: 'Médio', tier_heavy: 'Pesado',
   cx_light: 'Leve', cx_medium: 'Média', cx_heavy: 'Pesada',
   cat_sql: 'SQL / Banco', cat_mobile: 'Código Mobile', cat_web: 'Código Web', cat_docs: 'Docs / Texto', cat_code: 'Código (outro)',
   cat_build: 'Build / Debug', cat_research: 'Pesquisa Web', cat_investigation: 'Investigação', cat_chat: 'Chat / Dúvida',
   alert_inchada: 'Conversa inchada: contexto chegou a {ctx} em {calls} chamadas ({share} do período). Abrir uma conversa nova teria saído mais barato.',
   alert_pesado_leve: 'Modelo pesado ({model}) numa tarefa leve ({calls} chamadas, {edits} edições). Um modelo médio resolveria.',
+  alert_pesado_leve_group: 'Modelo pesado ({model}) usado em {n} subagentes leves ({calls} chamadas, {edits} edições). Um modelo médio ou leve resolveria.',
   alert_retrabalho: 'Retrabalho: o mesmo arquivo foi editado {n}x nessa conversa.',
   alert_cache: 'Só {share} do contexto veio de cache. Conversas curtas e trocas de modelo no meio derrubam o cache.',
   updateAvailable: 'Nova versão {v} disponível', updateBtn: 'Atualizar', updating: 'Atualizando…',
@@ -157,4 +171,28 @@ export function t(lang, key, vars) {
 export function dayLabel(lang, isoDay) {
   const [, m, d] = isoDay.split('-');
   return lang === 'pt' ? `${d}/${m}` : `${m}/${d}`;
+}
+
+const TIER_SUFFIX = /-(?:tiered-)?(xhigh|high|medium|low)$/i;
+const TIER_LABELS = { xhigh: 'XHigh', high: 'High', medium: 'Medium', low: 'Low' };
+
+// "gemini-4-hydrogen-tiered-high" → "Gemini 4 Hydrogen"
+export function formatModelBase(model) {
+  const s = String(model || '').trim();
+  if (!s) return '';
+  const clean = s.replace(TIER_SUFFIX, '').replace(/(\d+)-(\d+)/g, '$1.$2');
+  return clean
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((w) => (/^gpt$/i.test(w) ? 'GPT' : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(' ');
+}
+
+// "gemini-4-hydrogen-tiered-high" → "Gemini 4 Hydrogen (High)"
+export function formatModelName(model) {
+  const s = String(model || '').trim();
+  if (!s) return '';
+  const m = s.match(TIER_SUFFIX);
+  const base = formatModelBase(s);
+  return m ? `${base} (${TIER_LABELS[m[1].toLowerCase()] || m[1]})` : base;
 }

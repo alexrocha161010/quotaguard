@@ -8,6 +8,7 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, extname, join } from 'node:path';
+import { formatModelName } from '../shared/i18n.mjs';
 
 const ENGINE_VERSION = 2;
 export const NO_PROJECT = '__none__'; // conversa sem pasta de projeto
@@ -173,7 +174,12 @@ export class Engine {
           const m = ws.match(/file:\/\/[^"',\]\s]+/);
           if (m) proj = basename(decodeURIComponent(m[0].replace(/\/$/, '')));
         } catch {}
-        this.meta.set(r.conversation_id, { title: r.title || '', proj: proj || '', sub: !!r.parent_conversation_id });
+        this.meta.set(r.conversation_id, {
+          title: r.title || '',
+          proj: proj || '',
+          sub: !!r.parent_conversation_id,
+          parent: r.parent_conversation_id || '',
+        });
       }
       con.close();
     } catch { /* sem sqlite: segue sem títulos */ }
@@ -226,8 +232,10 @@ export class Engine {
       const complexity = (edits >= 8 || nFiles >= 4 || c.calls >= 40) ? 'heavy'
         : (edits >= 2 || c.calls >= 12 || (edits >= 1 && c.o >= 3000)) ? 'medium' : 'light';
       const m = this.meta.get(cid) || {};
+      const pm = m.parent ? (this.meta.get(m.parent) || {}) : {};
       const r = {
-        id: cid, title: m.title || '', proj: m.proj || '', sub: !!m.sub,
+        id: cid, title: m.title || '', proj: m.proj || pm.proj || '',
+        sub: !!m.sub || !!m.parent, parent: m.parent || '', parentTitle: pm.title || '',
         model, tier: tierOf(model), cat: categoryOf(c.tools, c.exts), complexity,
         calls: c.calls, edits, tot, i: c.i, o: c.o, k: c.k, maxCtx: c.maxCtx,
         rework: nFiles ? Math.max(...Object.values(c.files)) : 0, last: c.last,
@@ -248,15 +256,34 @@ export class Engine {
     const rework = rows.filter((r) => r.rework >= 6);
     const alerts = [];
     for (const r of bloated.sort((a, b) => b.tot - a.tot).slice(0, 5)) {
-      alerts.push({ kind: 'inchada', level: 'alto', conv: r.id, title: r.title, tot: r.tot,
+      alerts.push({ kind: 'inchada', level: 'alto', conv: r.id, title: r.title, sub: r.sub, parentTitle: r.parentTitle, tot: r.tot,
         vars: { ctx: fmt(r.maxCtx), calls: r.calls, share: pct(r.tot, T) } });
     }
-    for (const r of heavyOnLight.sort((a, b) => b.tot - a.tot).slice(0, 5)) {
-      alerts.push({ kind: 'pesado_leve', level: 'medio', conv: r.id, title: r.title, tot: r.tot,
-        vars: { model: r.model, calls: r.calls, edits: r.edits } });
+    const directHeavy = heavyOnLight.filter((r) => !r.sub).sort((a, b) => b.tot - a.tot).slice(0, 5);
+    for (const r of directHeavy) {
+      alerts.push({ kind: 'pesado_leve', level: 'medio', conv: r.id, title: r.title, sub: false, parentTitle: '', tot: r.tot,
+        vars: { model: formatModelName(r.model), calls: r.calls, edits: r.edits } });
+    }
+    // Agrupa subagentes leves usando modelo pesado por (pai, modelo) para evitar linhas repetidas de "(sem título)".
+    const subGroups = new Map();
+    for (const r of heavyOnLight.filter((x) => x.sub)) {
+      const gk = `${r.parent || '__root__'}|${r.model}`;
+      let g = subGroups.get(gk);
+      if (!g) { g = []; subGroups.set(gk, g); }
+      g.push(r);
+    }
+    for (const grp of [...subGroups.values()].sort((a, b) => sum(b) - sum(a)).slice(0, 3)) {
+      const first = grp[0];
+      if (grp.length === 1) {
+        alerts.push({ kind: 'pesado_leve', level: 'medio', conv: first.id, title: first.title, sub: true, parentTitle: first.parentTitle, tot: first.tot,
+          vars: { model: formatModelName(first.model), calls: first.calls, edits: first.edits } });
+      } else {
+        alerts.push({ kind: 'pesado_leve_group', level: 'medio', conv: first.id, title: first.title, sub: true, parentTitle: first.parentTitle, count: grp.length, tot: sum(grp),
+          vars: { model: formatModelName(first.model), n: grp.length, calls: grp.reduce((s, x) => s + x.calls, 0), edits: grp.reduce((s, x) => s + x.edits, 0) } });
+      }
     }
     for (const r of rework.sort((a, b) => b.rework - a.rework).slice(0, 5)) {
-      alerts.push({ kind: 'retrabalho', level: 'medio', conv: r.id, title: r.title, tot: r.tot,
+      alerts.push({ kind: 'retrabalho', level: 'medio', conv: r.id, title: r.title, sub: r.sub, parentTitle: r.parentTitle, tot: r.tot,
         vars: { n: r.rework } });
     }
     if (I + K > 0 && K / (I + K) < 0.5 && T > 1e6) {
@@ -269,7 +296,14 @@ export class Engine {
     if (existsSync(af)) {
       for (const line of readFileSync(af, 'utf-8').split('\n')) {
         if (!line) continue;
-        try { const a = JSON.parse(line); if (a.t >= from) sent.push({ ...a, title: (this.meta.get(a.conv) || {}).title || '' }); } catch {}
+        try {
+          const a = JSON.parse(line);
+          if (a.t >= from) {
+            const m = this.meta.get(a.conv) || {};
+            const pm = m.parent ? (this.meta.get(m.parent) || {}) : {};
+            sent.push({ ...a, title: m.title || '', sub: !!m.sub || !!m.parent, parentTitle: pm.title || '' });
+          }
+        } catch {}
       }
     }
 

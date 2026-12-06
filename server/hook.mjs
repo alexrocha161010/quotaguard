@@ -7,12 +7,13 @@
 import { createHash } from 'node:crypto';
 import {
   appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync,
-  readSync, renameSync, statSync, writeFileSync,
+  readSync, realpathSync, renameSync, statSync, writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { groupOf, readQuota, tierOf } from './engine.mjs';
-import { t } from '../shared/i18n.mjs';
+import { formatModelName, t } from '../shared/i18n.mjs';
 import { resolveLang } from '../shared/lang.mjs';
 
 export const LIMITS = {
@@ -106,7 +107,7 @@ export function decide(st, p, L = 'en') {
   const msgLen = String(p.lastUserInput || '').trim().length;
   const turnStart = st.lastType === 'USER_INPUT' || st.calls === 0;
   if (turnStart && st.calls <= 1 && model && tierOf(model) === 'heavy' && msgLen > 0 && msgLen <= LIMITS.shortMsg) {
-    once('heavy-short', t(L, 'hook_heavyShort', { model }));
+    once('heavy-short', t(L, 'hook_heavyShort', { model: formatModelName(model) }));
   }
 
   // 3) Retrabalho: mesmo arquivo editado muitas vezes
@@ -165,4 +166,9 @@ function main() {
   });
 }
 
-try { main(); } catch { out({}); }
+const isCli = (() => {
+  try { return !!process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1]); } catch { return false; }
+})();
+if (isCli) {
+  try { main(); } catch { out({}); }
+}

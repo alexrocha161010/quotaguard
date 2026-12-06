@@ -10,7 +10,7 @@ const fresh = (f) => import(pathToFileURL(f).href + `?v=${(() => { try { return 
 export async function createHandler({ DATA, engineUrl, version }) {
   const { Engine, fmt, pct, NO_PROJECT } = await import(engineUrl);
   const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-  const { t } = await fresh(join(ROOT, 'shared', 'i18n.mjs'));
+  const { t, formatModelName } = await fresh(join(ROOT, 'shared', 'i18n.mjs'));
   const { resolveLang } = await fresh(join(ROOT, 'shared', 'lang.mjs'));
   const upd = await fresh(join(ROOT, 'server', 'update.mjs'));
   const langOf = () => resolveLang(DATA, engine.state.lang || 'auto');
@@ -78,16 +78,21 @@ export async function createHandler({ DATA, engineUrl, version }) {
     const lines = [
       T('ai_head', { p: T(`p_${r.periodo}`), from: r.from ? when(r.from) : T('ai_start'), inst: when(r.installedAt), hist: r.importHistory ? T('ai_hist') : '' }),
       T('ai_total', { tot: fmt(tot.tot), i: fmt(tot.input), k: fmt(tot.cache), o: fmt(tot.output), convs: tot.convs, calls: tot.calls, cache: pct(tot.cache, tot.input + tot.cache) }),
-      T('ai_byModel', { x: r.byModel.slice(0, 5).map((m) => `${m.name} [${T(`tier_${m.tier}`)}] ${fmt(m.tot)} (${Math.round(m.pct * 100)}%)`).join('; ') || '—' }),
+      T('ai_byModel', { x: r.byModel.slice(0, 5).map((m) => `${formatModelName(m.name)} [${T(`tier_${m.tier}`)}] ${fmt(m.tot)} (${Math.round(m.pct * 100)}%)`).join('; ') || '—' }),
       T('ai_byCat', { x: r.byCategory.slice(0, 6).map((m) => `${T(`cat_${m.name}`)} ${fmt(m.tot)} (${Math.round(m.pct * 100)}%)`).join('; ') || '—' }),
       T('ai_waste', { hl: r.waste.heavyOnLight.convs, hlt: fmt(r.waste.heavyOnLight.tot), b: r.waste.bloated.convs, bt: fmt(r.waste.bloated.tot), r: r.waste.rework.convs }),
     ];
     if (r.quota?.groups?.length) {
       lines.push(r.quota.groups.map((g) => `${g.name}: ${g.buckets.map((b) => `${T(`w_${b.window}`)} ${b.remaining == null ? '—' : T('left', { p: Math.round(b.remaining * 100) })}`).join(', ')}`).join(' | '));
     }
-    const link = (title, id) => { const x = title || T('untitled'); return id ? `[${String(x).replace(/[\[\]]/g, '')}](conversation://${id})` : x; };
-    if (r.alerts.length) lines.push(T('ai_alerts'), ...r.alerts.slice(0, 6).map((a) => `- ${a.conv ? `${link(a.title, a.conv)}: ` : ''}${T(`alert_${a.kind}`, a.vars)}`));
-    if (r.top.length) lines.push(T('ai_top'), ...r.top.slice(0, 5).map((c) => `- ${link(c.title, c.id)} · ${fmt(c.tot)} · ${c.model} · ${T(`cat_${c.cat}`)}`));
+    const link = (title, id, extra) => {
+      const x = title || (extra?.count > 1
+        ? (extra.parentTitle ? T('subagentsOfGroup', { n: extra.count, parent: extra.parentTitle }) : T('subagentsGroup', { n: extra.count }))
+        : (extra?.sub && extra?.parentTitle ? T('subagentOf', { parent: extra.parentTitle }) : T('untitled')));
+      return id ? `[${String(x).replace(/[\[\]]/g, '')}](conversation://${id})` : x;
+    };
+    if (r.alerts.length) lines.push(T('ai_alerts'), ...r.alerts.slice(0, 6).map((a) => `- ${a.conv ? `${link(a.title, a.conv, a)}: ` : ''}${T(`alert_${a.kind}`, a.vars)}`));
+    if (r.top.length) lines.push(T('ai_top'), ...r.top.slice(0, 5).map((c) => `- ${link(c.title, c.id, c)} · ${fmt(c.tot)} · ${formatModelName(c.model)} · ${T(`cat_${c.cat}`)}`));
     lines.push(T('ai_tail'));
     return lines.join('\n');
   }
