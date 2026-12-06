@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from './supabase.js';
 import { t, useLang, setLang } from './i18n.js';
 import { Logo } from './ui.jsx';
-import Login from './Login.jsx';
+import Login, { SetPassword } from './Login.jsx';
 import Home from './Home.jsx';
 import Workspace from './Workspace.jsx';
 import Admin from './Admin.jsx';
@@ -25,10 +25,14 @@ export default function App() {
   const [session, setSession] = useState(undefined);
   const [isAdmin, setIsAdmin] = useState(false);
   const [ready, setReady] = useState(false);
+  const [recovery, setRecovery] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
+      setSession(s);
+      if (e === 'PASSWORD_RECOVERY') setRecovery(true);
+    });
     return () => sub.subscription.unsubscribe();
   }, []);
 
@@ -49,7 +53,9 @@ export default function App() {
 
   const [section, id, tab] = route;
   let page;
-  if (!ready) page = <div className="center muted">{t('loading')}</div>;
+  if (recovery) page = <SetPassword onDone={() => { setRecovery(false); location.hash = '#/'; }} />;
+  else if (!ready) page = <div className="center muted">{t('loading')}</div>;
+  else if (section === 'account') page = <SetPassword onDone={() => { location.hash = '#/'; }} />;
   else if (section === 'admin' && isAdmin) page = <Admin />;
   else if (section === 'w' && id) page = <Workspace key={id} id={id} tab={tab || 'overview'} userId={userId} />;
   else page = <Home />;
@@ -64,7 +70,7 @@ export default function App() {
         </nav>
         <div className="top-right">
           <button className="link" onClick={() => setLang(lang === 'pt' ? 'en' : 'pt')}>{lang === 'pt' ? 'EN' : 'PT'}</button>
-          <span className="muted email">{session.user.email}</span>
+          <a href="#/account" className="muted email" title={t('set_password')}>{session.user.email}</a>
           <button className="btn btn-sm" onClick={() => supabase.auth.signOut()}>{t('signOut')}</button>
         </div>
       </header>

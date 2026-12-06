@@ -2,6 +2,15 @@ import { useSyncExternalStore } from 'react';
 
 const dict = {
   en: {
+    password: 'Password', sign_in: 'Sign in', signup_title: 'Create your account', create_account: 'Create account',
+    link_title: 'Sign in with an e-mail link', reset_title: 'Reset your password', send_reset: 'Send reset link',
+    forgot: 'Forgot password?', no_account: 'Create an account', use_link: 'Sign in without a password', back_login: '← Back to sign in',
+    sent_confirm: 'We sent a confirmation link to {email}. Open it to activate your account.',
+    sent_reset: 'If {email} has an account, we sent a link to set a new password.',
+    set_password: 'Set your password', new_password: 'New password', repeat_password: 'Repeat the password',
+    password_rule: 'At least 8 characters.', password_saved: 'Password saved.', continue: 'Continue',
+    err_mismatch: 'The passwords do not match.', err_invalid_login: 'Wrong e-mail or password.',
+    err_weak: 'Use a stronger password (at least 8 characters).',
     signOut: 'Sign out', admin: 'Super admin', teams: 'Teams', loading: 'Loading…', save: 'Save', cancel: 'Cancel',
     close: 'Close', copy: 'Copy', copied: 'Copied', remove: 'Remove', revoke: 'Revoke', never: 'never',
     login_title: 'Sign in to QuotaVisor', login_sub: 'We e-mail you a sign-in link. No password needed.',
@@ -47,6 +56,15 @@ const dict = {
     err_code: 'Invalid or expired code.', err_email_not_confirmed: 'Confirm your e-mail first.',
   },
   pt: {
+    password: 'Senha', sign_in: 'Entrar', signup_title: 'Criar sua conta', create_account: 'Criar conta',
+    link_title: 'Entrar com link no e-mail', reset_title: 'Redefinir sua senha', send_reset: 'Enviar link de redefinição',
+    forgot: 'Esqueci a senha', no_account: 'Criar uma conta', use_link: 'Entrar sem senha', back_login: '← Voltar para o login',
+    sent_confirm: 'Enviamos um link de confirmação para {email}. Abra para ativar a conta.',
+    sent_reset: 'Se {email} tiver conta, enviamos um link para criar uma senha nova.',
+    set_password: 'Definir sua senha', new_password: 'Nova senha', repeat_password: 'Repita a senha',
+    password_rule: 'Pelo menos 8 caracteres.', password_saved: 'Senha salva.', continue: 'Continuar',
+    err_mismatch: 'As senhas não são iguais.', err_invalid_login: 'E-mail ou senha incorretos.',
+    err_weak: 'Use uma senha mais forte (pelo menos 8 caracteres).',
     signOut: 'Sair', admin: 'Super admin', teams: 'Equipes', loading: 'Carregando…', save: 'Salvar', cancel: 'Cancelar',
     close: 'Fechar', copy: 'Copiar', copied: 'Copiado', remove: 'Remover', revoke: 'Revogar', never: 'nunca',
     login_title: 'Entrar no QuotaVisor', login_sub: 'Mandamos um link de acesso por e-mail. Sem senha.',
@@ -124,6 +142,8 @@ export function t(key, vars) {
 export function errText(e) {
   const m = (e?.message || '').toLowerCase();
   if (dict.en['err_' + m]) return t('err_' + m);
+  if (m.includes('invalid login credentials')) return t('err_invalid_login');
+  if (m.includes('password should') || e?.code === 'weak_password') return t('err_weak');
   if (e?.status === 429 || m.includes('rate limit') || m.includes('security purposes')) return t('err_rate');
   if (m.includes('token has expired') || m.includes('otp')) return t('err_code');
   return t('err_generic');

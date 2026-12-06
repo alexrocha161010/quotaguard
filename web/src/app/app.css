@@ -116,3 +116,7 @@ tr.dim td { opacity: .55; }
   .card { overflow-x: auto; }
 }
 .fresh .link { justify-self: start; }
+.login-alt { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; }
+.login-alt .link { font-size: 13px; }
+.narrow-card { max-width: 420px; }
+.top-right a.email:hover { color: var(--text); }

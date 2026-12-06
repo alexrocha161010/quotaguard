@@ -3,66 +3,71 @@ import { supabase } from './supabase.js';
 import { t, errText, useLang, setLang } from './i18n.js';
 import { Logo, ErrorBox } from './ui.jsx';
 
+const redirect = () => location.origin + '/app/';
+
+// Modos: senha (padrão) · criar conta · link por e-mail · esqueci a senha.
 export default function Login() {
   const lang = useLang();
+  const [mode, setMode] = useState('password');
   const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
-  const [code, setCode] = useState('');
-  const [showCode, setShowCode] = useState(false);
+  const [password, setPassword] = useState('');
+  const [sent, setSent] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  async function send(e) {
+  const go = (m) => { setMode(m); setError(''); setSent(''); };
+
+  async function submit(e) {
     e.preventDefault();
     setBusy(true); setError('');
-    const { error } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: { shouldCreateUser: true, emailRedirectTo: location.origin + '/app/' },
-    });
+    const mail = email.trim();
+    let res;
+    if (mode === 'password') res = await supabase.auth.signInWithPassword({ email: mail, password });
+    else if (mode === 'signup') res = await supabase.auth.signUp({ email: mail, password, options: { emailRedirectTo: redirect() } });
+    else if (mode === 'link') res = await supabase.auth.signInWithOtp({ email: mail, options: { shouldCreateUser: false, emailRedirectTo: redirect() } });
+    else res = await supabase.auth.resetPasswordForEmail(mail, { redirectTo: redirect() });
     setBusy(false);
-    if (error) setError(errText(error)); else setSent(true);
+    if (res.error) return setError(errText(res.error));
+    if (mode === 'signup' && !res.data.session) setSent(t('sent_confirm', { email: mail }));
+    if (mode === 'link') setSent(t('sent_body', { email: mail }));
+    if (mode === 'reset') setSent(t('sent_reset', { email: mail }));
   }
 
-  async function verify(e) {
-    e.preventDefault();
-    setBusy(true); setError('');
-    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
-    setBusy(false);
-    if (error) setError(errText(error));
-  }
+  const needsPassword = mode === 'password' || mode === 'signup';
+  const title = { password: 'login_title', signup: 'signup_title', link: 'link_title', reset: 'reset_title' }[mode];
+  const button = { password: 'sign_in', signup: 'create_account', link: 'send_link', reset: 'send_reset' }[mode];
 
   return (
     <div className="login">
       <div className="login-card">
         <div className="login-brand"><Logo size={36} /> QuotaVisor</div>
-        {!sent ? (
-          <form onSubmit={send}>
-            <h1>{t('login_title')}</h1>
-            <p className="muted">{t('login_sub')}</p>
+        {sent ? (
+          <div className="login-step">
+            <h1>{t('sent_title')}</h1>
+            <p className="muted">{sent}</p>
+            <button className="link" onClick={() => go('password')}>{t('back_login')}</button>
+          </div>
+        ) : (
+          <form onSubmit={submit}>
+            <h1>{t(title)}</h1>
             <label>{t('email')}
               <input type="email" required autoFocus autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
             </label>
-            <ErrorBox error={error} />
-            <button className="btn btn-primary full" disabled={busy}>{busy ? t('sending') : t('send_link')}</button>
-          </form>
-        ) : (
-          <div className="login-step">
-            <h1>{t('sent_title')}</h1>
-            <p className="muted">{t('sent_body', { email })}</p>
-            {!showCode ? (
-              <button className="link" onClick={() => setShowCode(true)}>{t('have_code')}</button>
-            ) : (
-              <form onSubmit={verify}>
-                <label>{t('code')}
-                  <input inputMode="numeric" autoComplete="one-time-code" required value={code}
-                    onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 10))} />
-                </label>
-                <ErrorBox error={error} />
-                <button className="btn btn-primary full" disabled={busy}>{t('verify')}</button>
-              </form>
+            {needsPassword && (
+              <label>{t('password')}
+                <input type="password" required minLength={8} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                  value={password} onChange={(e) => setPassword(e.target.value)} />
+              </label>
             )}
-            <p><button className="link" onClick={() => { setSent(false); setCode(''); setError(''); }}>{t('other_email')}</button></p>
-          </div>
+            <ErrorBox error={error} />
+            <button className="btn btn-primary full" disabled={busy}>{busy ? t('sending') : t(button)}</button>
+            <div className="login-alt">
+              {mode !== 'password' && <button type="button" className="link" onClick={() => go('password')}>{t('back_login')}</button>}
+              {mode === 'password' && <button type="button" className="link" onClick={() => go('reset')}>{t('forgot')}</button>}
+              {mode === 'password' && <button type="button" className="link" onClick={() => go('signup')}>{t('no_account')}</button>}
+              {mode === 'password' && <button type="button" className="link" onClick={() => go('link')}>{t('use_link')}</button>}
+            </div>
+          </form>
         )}
         <div className="login-foot">
           <a href={lang === 'pt' ? '/pt/' : '/'}>{t('back_site')}</a>
@@ -70,5 +75,48 @@ export default function Login() {
         </div>
       </div>
     </div>
+  );
+}
+
+// Depois do link de recuperação, ou para quem quer definir/trocar a senha.
+export function SetPassword({ onDone }) {
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [ok, setOk] = useState(false);
+
+  async function save(e) {
+    e.preventDefault();
+    if (password !== again) return setError(t('err_mismatch'));
+    setBusy(true); setError('');
+    const { error } = await supabase.auth.updateUser({ password });
+    setBusy(false);
+    if (error) return setError(errText(error));
+    setOk(true);
+  }
+
+  return (
+    <form className="card form narrow-card" onSubmit={save}>
+      <h2>{t('set_password')}</h2>
+      {ok ? (
+        <>
+          <p className="muted">{t('password_saved')}</p>
+          <div><button type="button" className="btn btn-primary" onClick={onDone}>{t('continue')}</button></div>
+        </>
+      ) : (
+        <>
+          <label>{t('new_password')}
+            <input type="password" required minLength={8} autoComplete="new-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          <label>{t('repeat_password')}
+            <input type="password" required minLength={8} autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
+          </label>
+          <p className="muted small">{t('password_rule')}</p>
+          <ErrorBox error={error} />
+          <div><button className="btn btn-primary" disabled={busy}>{t('save')}</button></div>
+        </>
+      )}
+    </form>
   );
 }
