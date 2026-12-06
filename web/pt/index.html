@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QuotaVisor — monitor de tokens e cota de IA para equipes</title>
+  <meta name="description" content="Veja para onde vão seus tokens de IA por modelo, tarefa e projeto, receba aviso antes da cota acabar e dê à sua equipe um painel de quem usa o quê. Plugin gratuito e local para o Antigravity." />
+  <link rel="canonical" href="https://quotavisor.com/pt/" />
+  <link rel="alternate" hreflang="en" href="https://quotavisor.com/" />
+  <link rel="alternate" hreflang="pt-BR" href="https://quotavisor.com/pt/" />
+  <link rel="alternate" hreflang="x-default" href="https://quotavisor.com/" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="QuotaVisor" />
+  <meta property="og:title" content="QuotaVisor — saiba para onde vão seus tokens de IA" />
+  <meta property="og:description" content="Uso de tokens por modelo, tarefa e projeto, aviso antes da cota acabar e um painel compartilhado para equipes." />
+  <meta property="og:url" content="https://quotavisor.com/pt/" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="stylesheet" href="/src/site.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "QuotaVisor",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "macOS, Windows, Linux",
+    "inLanguage": "pt-BR",
+    "description": "Monitor de uso de tokens e cota de IA para desenvolvedores e equipes que usam o Antigravity.",
+    "url": "https://quotavisor.com/pt/",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "BRL" }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "inLanguage": "pt-BR",
+    "mainEntity": [
+      { "@type": "Question", "name": "Quais editores o QuotaVisor suporta?", "acceptedAnswer": { "@type": "Answer", "text": "Hoje, o Antigravity. Outros editores de IA estão no planejamento." } },
+      { "@type": "Question", "name": "O QuotaVisor lê meu código ou meus prompts?", "acceptedAnswer": { "@type": "Answer", "text": "Não. O plugin gratuito mantém tudo na sua máquina. O modo equipe envia só números: quantidade de tokens, modelo, tipo de tarefa, horário e % de cota." } },
+      { "@type": "Question", "name": "A versão gratuita é grátis mesmo?", "acceptedAnswer": { "@type": "Answer", "text": "Sim. O plugin é código aberto (licença MIT) e funciona totalmente offline." } },
+      { "@type": "Question", "name": "O que acontece quando removo alguém da equipe?", "acceptedAnswer": { "@type": "Answer", "text": "O acesso da pessoa acaba e as chaves de coleta dela param de funcionar na hora." } }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="/pt/" aria-label="Início do QuotaVisor">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#111a2e"/><path d="M6 19a10 10 0 0 1 20 0" fill="none" stroke="#2dd4bf" stroke-width="3" stroke-linecap="round"/><path d="M16 19l5-6" stroke="#e2e8f0" stroke-width="2.5" stroke-linecap="round"/><circle cx="16" cy="19" r="2.4" fill="#e2e8f0"/></svg>
+        QuotaVisor
+      </a>
+      <nav aria-label="Principal">
+        <a href="#recursos">Recursos</a>
+        <a href="#equipes">Equipes</a>
+        <a href="#privacidade">Privacidade</a>
+        <a href="#planos">Planos</a>
+        <a href="#perguntas">Perguntas</a>
+      </nav>
+      <a class="lang" href="/" hreflang="en" lang="en">English</a>
+      <a class="btn btn-ghost btn-sm" href="/app/">Entrar</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div>
+          <span class="eyebrow">Para o Antigravity · Grátis e código aberto</span>
+          <h1>Saiba para onde vão seus tokens de IA — <em>antes da cota acabar.</em></h1>
+          <p class="lead">O QuotaVisor mostra o uso de tokens por modelo, tarefa e projeto, avisa enquanto ainda há cota e dá à sua equipe um painel único de quem usa o quê.</p>
+          <div class="ctas">
+            <a class="btn btn-primary" href="https://github.com/alexrocha161010/quotaguard" rel="noopener">Instalar o plugin grátis</a>
+            <a class="btn btn-ghost" href="/app/">Criar uma equipe</a>
+          </div>
+          <p class="note">Roda na sua máquina. O plugin gratuito não pede conta.</p>
+        </div>
+        <div class="mock" aria-label="Exemplo de painel">
+          <div class="mock-h"><span>Cota da conta</span><span>Atualizado há 1 min</span></div>
+          <div class="quota">
+            <div class="quota-row"><span>Semanal</span><b>72% restante</b></div>
+            <div class="bar"><i style="width:72%"></i></div>
+          </div>
+          <div class="quota">
+            <div class="quota-row"><span>Janela de 5 horas</span><b>18% restante</b></div>
+            <div class="bar warn"><i style="width:18%"></i></div>
+          </div>
+          <div class="mock-h" style="margin-top:20px"><span>Tokens da semana por modelo</span><span>4,2 mi</span></div>
+          <div class="mock-models">
+            <div class="mm"><span>Modelo Pro</span><div class="bar"><i style="width:82%"></i></div><b>2,6 mi</b></div>
+            <div class="mm"><span>Modelo Flash</span><div class="bar"><i style="width:40%"></i></div><b>1,1 mi</b></div>
+            <div class="mm"><span>Subagentes</span><div class="bar"><i style="width:16%"></i></div><b>0,5 mi</b></div>
+          </div>
+          <div class="alert">Cota de 5 horas abaixo de 20%: passe tarefas longas para um modelo mais leve.</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="recursos" class="alt">
+      <div class="wrap">
+        <h2>Pare de adivinhar o que está consumindo sua cota</h2>
+        <p class="sub">O limite chega no meio da tarefa. O QuotaVisor mostra os números enquanto ainda dá para mudar o rumo.</p>
+        <div class="grid3">
+          <article class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
+            <h3>Uso por modelo, tarefa e projeto</h3>
+            <p>Veja qual modelo, conversa e projeto usou cada token, hora a hora.</p>
+          </article>
+          <article class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2"/></svg></div>
+            <h3>Cota semanal e de 5 horas</h3>
+            <p>A cota da sua conta é lida sozinha, e você sabe quanto sobra em cada janela.</p>
+          </article>
+          <article class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></div>
+            <h3>Aviso antes de acabar</h3>
+            <p>Alertas dentro da conversa e notificação do sistema quando a cota cai.</p>
+          </article>
+          <article class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></div>
+            <h3>Painel da equipe</h3>
+            <p>Uso e cota de cada membro num lugar só, em ranking para achar quem mais consome.</p>
+          </article>
+          <article class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+            <h3>Privado desde a origem</h3>
+            <p>Só números saem da sua máquina, e só se você entrar numa equipe. Nunca código ou prompts.</p>
+          </article>
+          <article class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></div>
+            <h3>Atualização em um clique</h3>
+            <p>O plugin procura versões novas e se atualiza pelo próprio painel.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="equipes">
+      <div class="wrap">
+        <h2>Uma visão para a equipe inteira</h2>
+        <p class="sub">Divide um plano de IA com a equipe? Veja quem usa o quê e planeje a cota juntos.</p>
+        <div class="steps">
+          <div class="step"><h3>Crie sua equipe</h3><p>Entre com seu e-mail e convide os membros pelo endereço deles.</p></div>
+          <div class="step"><h3>Conecte cada plugin</h3><p>Cada membro gera uma chave pessoal e cola no plugin.</p></div>
+          <div class="step"><h3>Acompanhe num lugar só</h3><p>Tokens por membro e modelo, e a última cota de cada pessoa, num painel compartilhado.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="privacidade" class="alt">
+      <div class="wrap split">
+        <div>
+          <h2>Só números. Nunca o seu trabalho.</h2>
+          <p class="sub">O plugin gratuito não envia nada. O modo equipe manda um resumo pequeno a cada poucos minutos, e só depois que você conecta.</p>
+        </div>
+        <div>
+          <ul class="checks">
+            <li><b>O que é enviado:</b> quantidade de tokens, nome do modelo, tipo de tarefa, horário e % de cota.</li>
+            <li><b>Chaves sob seu controle:</b> cada máquina tem a sua, guardada com hash e revogável a qualquer momento.</li>
+            <li><b>Fechado por padrão:</b> segurança por linha (RLS) faz cada membro ver só a própria equipe.</li>
+          </ul>
+          <ul class="checks never" style="margin-top:14px">
+            <li><b>Nunca enviado:</b> prompts, texto da conversa, código, nomes ou caminhos de arquivos.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="planos">
+      <div class="wrap">
+        <h2 style="text-align:center">Planos simples</h2>
+        <p class="sub" style="margin-left:auto;margin-right:auto;text-align:center">Comece grátis. Traga a equipe quando precisar.</p>
+        <div class="plans">
+          <article class="card plan">
+            <h3>Grátis</h3>
+            <div class="price">R$ 0</div>
+            <div class="per">para sempre · código aberto (MIT)</div>
+            <ul class="checks">
+              <li>Uso por modelo, tarefa, projeto e conversa</li>
+              <li>Cota semanal e de 5 horas</li>
+              <li>Alertas na conversa e no sistema</li>
+              <li>100% local, sem conta</li>
+            </ul>
+            <a class="btn btn-ghost" href="https://github.com/alexrocha161010/quotaguard" rel="noopener">Instalar o plugin</a>
+          </article>
+          <article class="card plan featured">
+            <h3>Equipe <span class="tag">Acesso antecipado</span></h3>
+            <div class="price">Grátis</div>
+            <div class="per">no acesso antecipado · até 6 membros</div>
+            <ul class="checks">
+              <li>Tudo do Grátis</li>
+              <li>Painel compartilhado da equipe</li>
+              <li>Convidar e remover membros</li>
+              <li>Ranking de uso e cota por membro</li>
+            </ul>
+            <a class="btn btn-primary" href="/app/">Criar uma equipe</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="perguntas" class="alt">
+      <div class="wrap">
+        <h2>Perguntas</h2>
+        <div class="faq">
+          <details><summary>Quais editores o QuotaVisor suporta?</summary><p>Hoje, o Antigravity. Outros editores de IA estão no planejamento.</p></details>
+          <details><summary>O QuotaVisor lê meu código ou meus prompts?</summary><p>Não. O plugin gratuito mantém tudo na sua máquina. O modo equipe envia só números: quantidade de tokens, modelo, tipo de tarefa, horário e % de cota.</p></details>
+          <details><summary>A versão gratuita é grátis mesmo?</summary><p>Sim. O plugin é código aberto (licença MIT) e funciona totalmente offline.</p></details>
+          <details><summary>O que acontece quando removo alguém da equipe?</summary><p>O acesso da pessoa acaba e as chaves de coleta dela param de funcionar na hora.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-final">
+      <div class="wrap">
+        <h2>Veja o limite chegando antes de bater nele</h2>
+        <p class="sub" style="margin-left:auto;margin-right:auto">Instala com um comando. Leva menos de um minuto.</p>
+        <div class="ctas">
+          <a class="btn btn-primary" href="https://github.com/alexrocha161010/quotaguard" rel="noopener">Instalar o plugin grátis</a>
+          <a class="btn btn-ghost" href="/app/">Criar uma equipe</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© 2026 QuotaVisor. Sem vínculo com o Google ou o Antigravity.</span>
+      <nav aria-label="Rodapé">
+        <a href="https://github.com/alexrocha161010/quotaguard" rel="noopener">GitHub</a>
+        <a href="/" hreflang="en">English</a>
+        <a href="/app/">Entrar</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
