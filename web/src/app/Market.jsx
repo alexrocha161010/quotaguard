@@ -200,7 +200,7 @@ export function GroupPage({ id }) {
 }
 
 function RequestModal({ g, onClose, onDone }) {
-  const [v, setV] = useState({ name: '', contact: '', message: '' });
+  const [v, setV] = useState({ contact: '', message: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const field = (k) => (e) => setV({ ...v, [k]: e.target.value });
@@ -209,7 +209,7 @@ function RequestModal({ g, onClose, onDone }) {
     e.preventDefault();
     setBusy(true); setError('');
     const { error } = await supabase.rpc('qv_request_join', {
-      p_workspace_id: g.id, p_display_name: v.name || null, p_message: v.message || null, p_contact: v.contact || null,
+      p_workspace_id: g.id, p_message: v.message || null, p_contact: v.contact || null,
     });
     setBusy(false);
     if (error) return setError(errText(error));
@@ -219,8 +219,7 @@ function RequestModal({ g, onClose, onDone }) {
   return (
     <Modal title={t('mk_request_title', { name: g.name })} sub={t('mk_request_sub')} onClose={onClose} icon="send" width={520}>
       <form className="form" onSubmit={send}>
-        <label>{t('your_name')}<input maxLength={80} autoFocus value={v.name} onChange={field('name')} /></label>
-        <label>{t('mk_contact')}<input maxLength={80} placeholder={t('mk_contact_ph')} value={v.contact} onChange={field('contact')} /></label>
+        <label>{t('mk_contact')}<input autoFocus maxLength={80} placeholder={t('mk_contact_ph')} value={v.contact} onChange={field('contact')} /></label>
         <label>{t('mk_message')}<textarea rows={3} maxLength={300} placeholder={t('mk_message_ph')} value={v.message} onChange={field('message')} /></label>
         <small className="muted hint">{t('mk_privacy')}</small>
         <ErrorBox error={error} />

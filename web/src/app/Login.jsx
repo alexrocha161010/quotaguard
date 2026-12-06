@@ -9,6 +9,7 @@ const redirect = () => location.origin + '/app/';
 export default function Login({ inviting }) {
   const lang = useLang();
   const [mode, setMode] = useState(inviting ? 'signup' : 'password');
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
@@ -24,7 +25,9 @@ export default function Login({ inviting }) {
     const mail = email.trim();
     let res;
     if (mode === 'password') res = await supabase.auth.signInWithPassword({ email: mail, password });
-    else if (mode === 'signup') res = await supabase.auth.signUp({ email: mail, password, options: { emailRedirectTo: redirect() } });
+    else if (mode === 'signup') res = await supabase.auth.signUp({
+      email: mail, password, options: { emailRedirectTo: redirect(), data: { full_name: name.trim() } },
+    });
     else if (mode === 'link') res = await supabase.auth.signInWithOtp({ email: mail, options: { shouldCreateUser: false, emailRedirectTo: redirect() } });
     else res = await supabase.auth.resetPasswordForEmail(mail, { redirectTo: redirect() });
     setBusy(false);
@@ -89,8 +92,13 @@ export default function Login({ inviting }) {
                 <h1>{t(title)}</h1>
                 <p className="muted">{t(sub)}</p>
               </div>
+              {mode === 'signup' && (
+                <label>{t('your_account_name')}
+                  <input required maxLength={80} autoFocus autoComplete="name" placeholder={t('your_name_ph')} value={name} onChange={(e) => setName(e.target.value)} />
+                </label>
+              )}
               <label>{t('email')}
-                <input type="email" required autoFocus autoComplete="email" placeholder={t('email_ph')} value={email} onChange={(e) => setEmail(e.target.value)} />
+                <input type="email" required autoFocus={mode !== 'signup'} autoComplete="email" placeholder={t('email_ph')} value={email} onChange={(e) => setEmail(e.target.value)} />
               </label>
               {needsPassword && (
                 <label>
@@ -137,17 +145,57 @@ export function SetPassword({ onDone }) {
   );
 }
 
-export function Account({ email }) {
+export function Account({ user, onProfileSaved }) {
+  const email = user.email;
+  const fullName = user.user_metadata?.full_name || user.user_metadata?.name || '';
   return (
     <div className="narrow stack">
       <a className="back-link" href="#/"><Icon name="back" size={16} />{t('my_groups')}</a>
       <h1>{t('account_title')}</h1>
       <div className="card pad-lg account-head">
-        <Avatar name={email} size={52} />
-        <div><small className="muted">{t('signed_in_as')}</small><b>{email}</b></div>
+        <Avatar name={fullName || email} size={52} />
+        <div>
+          <b>{fullName || email}</b>
+          <small className="muted">{email}</small>
+        </div>
       </div>
+      <div className="card pad-lg"><NameForm initial={fullName} onSaved={onProfileSaved} /></div>
       <div className="card pad-lg"><PasswordForm /></div>
     </div>
+  );
+}
+
+function NameForm({ initial, onSaved }) {
+  const [name, setName] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [ok, setOk] = useState(false);
+
+  async function save(e) {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) return setError(t('err_name_required'));
+    setBusy(true); setError(''); setOk(false);
+    const { error: uErr } = await supabase.auth.updateUser({ data: { full_name: trimmed } });
+    if (uErr) { setBusy(false); return setError(errText(uErr)); }
+    const { error: sErr } = await supabase.rpc('qv_sync_my_name', { p_name: trimmed });
+    setBusy(false);
+    if (sErr) return setError(errText(sErr));
+    setOk(true);
+    onSaved?.();
+  }
+
+  return (
+    <form className="form" onSubmit={save}>
+      <h2>{t('profile_name_title')}</h2>
+      <p className="muted small">{t('profile_name_hint')}</p>
+      {ok && <div className="alert-box ok"><Icon name="check" size={16} />{t('name_saved')}</div>}
+      <label>{t('your_account_name')}
+        <input required maxLength={80} placeholder={t('your_name_ph')} value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <ErrorBox error={error} />
+      <div><button className="btn btn-primary" disabled={busy}>{t('save')}</button></div>
+    </form>
   );
 }
 

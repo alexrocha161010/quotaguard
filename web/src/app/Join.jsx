@@ -8,7 +8,6 @@ import { ErrorBox, GroupIcon, Icon, fmtMoney } from './ui.jsx';
 export default function Join({ code }) {
   const { reload } = useGroups();
   const [p, setP] = useState(undefined);
-  const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -20,7 +19,7 @@ export default function Join({ code }) {
   async function join(e) {
     e.preventDefault();
     setBusy(true); setError('');
-    const { data, error } = await supabase.rpc('qv_join_by_code', { p_code: code, p_display_name: name || null });
+    const { data, error } = await supabase.rpc('qv_join_by_code', { p_code: code });
     setBusy(false);
     if (error) return setError(errText(error));
     await reload();
@@ -71,9 +70,6 @@ export default function Join({ code }) {
         ) : (
           <>
             <p className="muted">{t('join_sub')}</p>
-            <label className="left">{t('your_name')}
-              <input maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
-            </label>
             <ErrorBox error={error} />
             <button className="btn btn-primary btn-lg full" disabled={busy}><Icon name="users" size={17} />{t('join_btn')}</button>
           </>

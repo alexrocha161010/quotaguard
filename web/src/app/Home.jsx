@@ -110,7 +110,7 @@ function GroupCard({ g }) {
 }
 
 // Campos compartilhados entre "criar grupo" e configurações.
-export function GroupFields({ v, set, withDisplay, seatsMin = 2 }) {
+export function GroupFields({ v, set, seatsMin = 2 }) {
   const field = (k) => (e) => set({ ...v, [k]: e.target.value });
   const groups = CATEGORIES.map((c) => ({ id: c.id, label: t('cat_' + c.id), icon: c.icon, items: SERVICES.filter((s) => s.category === c.id) }));
   const seats = Number(v.seats) || 0;
@@ -193,11 +193,6 @@ export function GroupFields({ v, set, withDisplay, seatsMin = 2 }) {
           </label>
         )}
       </div>
-      {withDisplay && (
-        <label>{t('your_name')}
-          <input maxLength={80} value={v.display} onChange={field('display')} />
-        </label>
-      )}
     </>
   );
 }
@@ -215,7 +210,7 @@ export const groupParams = (v) => ({
 export function CreateGroupModal({ onClose }) {
   const { reload, plan } = useGroups();
   const [v, setV] = useState({
-    name: '', subscription: '', price: '', currency: locale() === 'pt-BR' ? 'BRL' : 'USD', color: 'teal', display: '',
+    name: '', subscription: '', price: '', currency: locale() === 'pt-BR' ? 'BRL' : 'USD', color: 'teal',
     category: 'assistants', seats: 6, ownerPays: true, billingDay: '', paymentInfo: '', listed: false, description: '',
   });
   const [busy, setBusy] = useState(false);
@@ -226,7 +221,7 @@ export function CreateGroupModal({ onClose }) {
   async function create(e) {
     e.preventDefault();
     setBusy(true); setError('');
-    const { data, error } = await supabase.rpc('qv_create_workspace', { ...groupParams(v), p_display_name: v.display || null });
+    const { data, error } = await supabase.rpc('qv_create_workspace', groupParams(v));
     setBusy(false);
     if (error) return setError(errText(error));
     await reload();
@@ -249,7 +244,7 @@ export function CreateGroupModal({ onClose }) {
         </div>
       ) : (
         <form className="form" onSubmit={create}>
-          <GroupFields v={v} set={setV} withDisplay />
+          <GroupFields v={v} set={setV} />
           <ErrorBox error={error} />
           <div className="modal-actions">
             <button type="button" className="btn btn-ghost" onClick={onClose}>{t('cancel')}</button>

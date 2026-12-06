@@ -82,7 +82,7 @@ export default function App() {
   let page;
   if (recovery) page = <SetPassword onDone={() => { setRecovery(false); location.hash = '#/'; }} />;
   else if (!ready) page = <div className="center muted">{t('loading')}</div>;
-  else if (section === 'account') page = <Account email={session.user.email} />;
+  else if (section === 'account') page = <Account user={session.user} onProfileSaved={loadGroups} />;
   else if (section === 'admin' && isAdmin) page = <Admin />;
   else if (section === 'join' && id) page = <Join key={id} code={id} />;
   else if (section === 'explorar') page = <Explore key={id || 'all'} cat={id} />;
@@ -93,7 +93,7 @@ export default function App() {
   return (
     <GroupsCtx.Provider value={ctx}>
       <div className="shell" data-lang={lang}>
-        <Topbar email={session.user.email} isAdmin={isAdmin} section={section} query={query} setQuery={setQuery} lang={lang} />
+        <Topbar user={session.user} isAdmin={isAdmin} section={section} query={query} setQuery={setQuery} lang={lang} />
         <main className="page">{page}</main>
         {creating && <CreateGroupModal onClose={() => setCreating(false)} />}
       </div>
@@ -101,7 +101,9 @@ export default function App() {
   );
 }
 
-function Topbar({ email, isAdmin, section, query, setQuery, lang }) {
+function Topbar({ user, isAdmin, section, query, setQuery, lang }) {
+  const email = user.email;
+  const displayName = user.user_metadata?.full_name || user.user_metadata?.name || email;
   const { groups, requests, openCreate } = useGroups();
   const [focus, setFocus] = useState(false);
   const list = groups || [];
@@ -171,10 +173,10 @@ function Topbar({ email, isAdmin, section, query, setQuery, lang }) {
 
           <Dropdown trigger={({ toggle }) => (
             <button className="avatar-btn" onClick={toggle} aria-label={t('account')}>
-              <Avatar name={email} size={34} /><Icon name="chevron" size={15} />
+              <Avatar name={displayName} size={34} /><Icon name="chevron" size={15} />
             </button>
           )}>
-            <div className="dd-user"><Avatar name={email} size={38} /><span><small>{t('signed_in_as')}</small><b>{email}</b></span></div>
+            <div className="dd-user"><Avatar name={displayName} size={38} /><span><b>{displayName}</b><small>{email}</small></span></div>
             <a className="dd-item" href="#/" data-close><Icon name="users" />{t('my_groups')}</a>
             <a className="dd-item" href="#/account" data-close><Icon name="lock" />{t('account')}</a>
             {isAdmin && <a className="dd-item" href="#/admin" data-close><Icon name="shield" />{t('admin')}</a>}
