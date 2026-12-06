@@ -465,7 +465,7 @@ export function groupOf(quota, model) {
   return (quota?.groups || []).find((g) => g.models.some((x) => baseModel(x) === b)) || null;
 }
 
-function categoryOf(t, x) {
+export function categoryOf(t, x) {
   const edits = t.edit || 0, sql = (t.sql || 0) + (x['.sql'] || 0);
   if (sql && sql >= edits) return 'sql';
   if (edits) {

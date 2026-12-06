@@ -1,6 +1,6 @@
 // QuotaGuard — ferramentas e regras. Este arquivo (e engine.mjs) é recarregado
 // sozinho quando muda no disco; não precisa reiniciar o Antigravity.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -13,6 +13,7 @@ export async function createHandler({ DATA, engineUrl, version }) {
   const { t, formatModelName } = await fresh(join(ROOT, 'shared', 'i18n.mjs'));
   const { resolveLang } = await fresh(join(ROOT, 'shared', 'lang.mjs'));
   const upd = await fresh(join(ROOT, 'server', 'update.mjs'));
+  const cloud = await fresh(join(ROOT, 'server', 'cloud.mjs'));
   const langOf = () => resolveLang(DATA, engine.state.lang || 'auto');
   const engine = new Engine(DATA);
   // URI muda a cada build do painel: o Antigravity guarda o HTML por URI e não buscava o novo após atualizar.
@@ -63,6 +64,12 @@ export async function createHandler({ DATA, engineUrl, version }) {
       _meta: { ui: { resourceUri: APP_URI, visibility: ['app'] } },
     },
     {
+      name: 'nuvem',
+      description: 'Uso interno do painel QuotaGuard (conectar a um grupo do QuotaVisor).',
+      inputSchema: { type: 'object', properties: { acao: { type: 'string', enum: ['conectar', 'desconectar', 'sincronizar'] }, chave: { type: 'string' } } },
+      _meta: { ui: { resourceUri: APP_URI, visibility: ['app'] } },
+    },
+    {
       name: 'atualizar',
       description: 'Uso interno do painel QuotaGuard (checar/aplicar atualização).',
       inputSchema: { type: 'object', properties: { acao: { type: 'string', enum: ['checar', 'aplicar'] } } },
@@ -102,6 +109,7 @@ export async function createHandler({ DATA, engineUrl, version }) {
     const r = await engine.report(periodo);
     r.lang = langOf();
     r.update = upd.status(DATA, ROOT);
+    r.cloud = cloud.status();
     return r;
   }
 
@@ -111,6 +119,17 @@ export async function createHandler({ DATA, engineUrl, version }) {
       if (typeof args.importar_historico === 'boolean') engine.setImportHistory(args.importar_historico);
       if (typeof args.idioma === 'string') engine.setLang(args.idioma);
       return { content: [{ type: 'text', text: 'ok' }], structuredContent: await full(periodo) };
+    }
+    if (name === 'nuvem') {
+      let res = { ok: true };
+      if (args.acao === 'conectar') {
+        res = await cloud.connect(args.chave);
+        if (res.ok) await cloud.sync(engine, DATA, { force: true, log: cloudLog });
+      } else if (args.acao === 'desconectar') res = cloud.disconnect();
+      else if (args.acao === 'sincronizar') { engine.scan(); res = await cloud.sync(engine, DATA, { force: true, log: cloudLog }); }
+      const r = await full(periodo);
+      r.cloudResult = res;
+      return { content: [{ type: 'text', text: 'ok' }], structuredContent: r };
     }
     if (name === 'atualizar') {
       if (args.acao === 'aplicar') {
@@ -169,5 +188,9 @@ export async function createHandler({ DATA, engineUrl, version }) {
     }
   }
 
-  return { handle, engine };
+  // Envio para o grupo (QuotaVisor): o servidor chama a cada minuto; o módulo decide quando enviar.
+  function cloudLog(m) { try { appendFileSync(join(DATA, 'cloud.log'), `${new Date().toISOString()} ${m}\n`); } catch {} }
+  const cloudTick = () => cloud.sync(engine, DATA, { log: cloudLog }).catch(() => {});
+
+  return { handle, engine, cloudTick };
 }

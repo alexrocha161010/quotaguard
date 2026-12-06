@@ -18,7 +18,7 @@ const DATA = argData && !argData.includes('${') ? argData : join(homedir(), '.qu
 const VERSION = () => { try { return JSON.parse(readFileSync(join(HERE, '..', 'plugin.json'), 'utf-8')).version || '0'; } catch { return '0'; } };
 
 // Hot reload: se algum desses arquivos mudar, recarrega na próxima requisição.
-const WATCHED = ['tools.mjs', 'engine.mjs', 'update.mjs', '../shared/i18n.mjs', '../shared/lang.mjs'].map((f) => join(HERE, f));
+const WATCHED = ['tools.mjs', 'engine.mjs', 'update.mjs', 'cloud.mjs', '../shared/i18n.mjs', '../shared/lang.mjs'].map((f) => join(HERE, f));
 const stamp = () => WATCHED.map((f) => { try { return statSync(f).mtimeMs; } catch { return 0; } }).join(':');
 let current = null, currentStamp = '';
 async function getHandler() {
@@ -40,8 +40,8 @@ async function getHandler() {
 // Sinal de vida: o sidecar religa este servidor se ele parar de responder (ver sidecars/quota/tick.mjs).
 const beat = () => { try { mkdirSync(DATA, { recursive: true }); writeFileSync(join(DATA, 'mcp_heartbeat'), String(Date.now())); } catch {} };
 beat();
-setInterval(() => { beat(); getHandler().then((h) => h.engine.scan()).catch(() => {}); }, 60_000).unref();
-getHandler().then((h) => h.engine.scan()).catch(() => {});
+setInterval(() => { beat(); getHandler().then((h) => { h.engine.scan(); return h.cloudTick?.(); }).catch(() => {}); }, 60_000).unref();
+getHandler().then((h) => { h.engine.scan(); return h.cloudTick?.(); }).catch(() => {});
 
 const send = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 let buf = '';

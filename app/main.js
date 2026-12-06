@@ -23,12 +23,12 @@ const titleOf = (x, item) => {
 const alertKey = (a) => `${a.kind}|${a.conv || ''}|${a.count || 1}`;
 const PERIODOS = ['hoje', 'semana', '7d', '30d', 'tudo'];
 
-let state = { periodo: 'semana', data: null, loading: false, expand: {}, upd: null, dismissed: new Set() };
+let state = { periodo: 'semana', data: null, loading: false, expand: {}, upd: null, dismissed: new Set(), cloudOpen: false, cloudBusy: false, cloudErr: '' };
 // lista completa de conversas (paginada no servidor)
 const LIST0 = { open: false, pagina: 1, tamanho: 20, categoria: '', modelo: '', projeto: '', peso: '', ordem: 'tokens', busca: '' };
 let list = { ...LIST0, data: null, loading: false };
 const EYE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>';
-const PANEL_V = '0.4.0'; // versão embutida neste HTML (comparada com a instalada)
+const PANEL_V = '0.5.0'; // versão embutida neste HTML (comparada com a instalada)
 const app = new App({ name: 'QuotaGuard', version: PANEL_V }, {});
 
 function theme(ctx) {
@@ -175,6 +175,7 @@ function updateBar(d) {
 }
 
 function render() {
+  const ki = $('#clKey'); if (ki) state.clKeep = { v: ki.value, f: document.activeElement === ki };
   const d = state.data;
   const head = `
     <header>
@@ -202,6 +203,7 @@ function render() {
         ${d.importHistory ? '' : `<button id="hist">${T('seeHistory')}</button>`}
       </div>` : ''}
     ${quotaSection(d.quota)}
+    ${groupSection(d.cloud)}
     ${(() => {
       const visibleAlerts = d.alerts.filter((a) => !state.dismissed.has(alertKey(a)));
       if (!visibleAlerts.length) return empty ? '' : `<section class="card"><h2>${T('savings')}</h2><p class="muted">${T('nothingUnusual')}</p></section>`;
@@ -329,6 +331,56 @@ function openConv(id) {
   document.getElementById('mbg').onclick = (e) => { if (e.target.id === 'mbg') close(); };
   document.addEventListener('keydown', function esc1(e) { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', esc1); } });
 }
+const ago = (iso) => {
+  if (!iso) return T('cl_never');
+  const s = (Date.now() - Date.parse(iso)) / 1000;
+  const rtf = new Intl.RelativeTimeFormat(LOC(), { numeric: 'auto' });
+  const rel = s < 60 ? rtf.format(0, 'second') : s < 3600 ? rtf.format(-Math.round(s / 60), 'minute') : s < 86400 ? rtf.format(-Math.round(s / 3600), 'hour') : rtf.format(-Math.round(s / 86400), 'day');
+  return T('cl_sent', { t: rel });
+};
+
+// Card "Conectar a um grupo" (QuotaVisor). Fechado por padrão até a pessoa conectar.
+function groupSection(c) {
+  if (!c) return '';
+  const err = state.cloudErr ? `<div class="alert medio">${esc(state.cloudErr)}</div>` : '';
+  const form = `
+      <div class="clform">
+        <input id="clKey" type="password" autocomplete="off" spellcheck="false" placeholder="${esc(T('cl_ph'))}">
+        <button class="btn primary" id="clConnect" ${state.cloudBusy ? 'disabled' : ''}>${state.cloudBusy ? T('cl_connecting') : T('cl_connect')}</button>
+      </div>`;
+  if (c.connected && !c.revoked) {
+    return `<section class="card qcompact"><div class="clrow">
+      <span class="cldot ${c.lastError ? 'warn' : ''}"></span>
+      <span><b>${T('cl_on')}</b> <span class="muted sm">· ${esc(T('cl_key', { k: c.prefix }))} · ${esc(ago(c.lastOk))}</span></span>
+      <span class="clact"><button class="link u" id="clSync" ${state.cloudBusy ? 'disabled' : ''}>${T('cl_sync')}</button>
+      <button class="link u" id="clOpen">${T('cl_open')}</button>
+      <button class="link u" id="clOff">${T('cl_off')}</button></span></div>
+      ${c.lastError ? `<p class="muted sm">${esc(T('cl_offline'))}</p>` : ''}${err}</section>`;
+  }
+  const open = state.cloudOpen || c.revoked;
+  return `<section class="card qcompact">
+    <button class="qline" id="clToggle"><span class="qtitle">👥 ${T('cl_title')}</span> <span class="qp">${T('cl_tag')}</span><span class="qchev">${open ? '▲' : '▼'}</span></button>
+    ${open ? `<div class="mt">
+      ${c.revoked ? `<div class="alert medio">${esc(T('cl_revoked'))}</div>` : ''}
+      <p class="muted">${esc(T('cl_pitch'))} <button class="link u" id="clOpen">${T('cl_open')}</button></p>
+      ${form}${err}
+      <p class="muted sm">${esc(T('cl_sends'))}</p>
+    </div>` : ''}
+  </section>`;
+}
+
+async function cloud(acao, chave) {
+  state.cloudBusy = true; state.cloudErr = ''; render();
+  const r = await direct('nuvem', { acao, chave, periodo: state.periodo });
+  state.cloudBusy = false;
+  const res = r.data?.cloudResult;
+  if (!r.ok) state.cloudErr = r.error;
+  else if (res && res.ok === false) state.cloudErr = T(`cl_err_${res.error}`);
+  else if (acao === 'conectar') { state.cloudOpen = false; state.clKeep = null; toast(T('cl_ok')); }
+  else if (acao === 'sincronizar' && res?.ok) toast(T('cl_synced'));
+  render();
+}
+
 function toast(msg) {
   let t = document.getElementById('toast');
   if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
@@ -352,6 +404,14 @@ function bind() {
   const h = $('#hist'); if (h) h.onclick = () => call('configurar', { importar_historico: true, periodo: state.periodo });
   const ht = $('#histToggle'); if (ht) ht.onchange = () => call('configurar', { importar_historico: ht.checked, periodo: state.periodo });
   const ls = $('#langSel'); if (ls) ls.onchange = () => call('configurar', { idioma: ls.value, periodo: state.periodo }).then(() => { if (list.open) loadList(); });
+  const ct = $('#clToggle'); if (ct) ct.onclick = () => { state.cloudOpen = !state.cloudOpen; state.cloudErr = ''; render(); };
+  const ck = $('#clKey'); const cc = $('#clConnect');
+  if (ck && state.clKeep) { ck.value = state.clKeep.v; if (state.clKeep.f) ck.focus(); }
+  if (cc) cc.onclick = () => cloud('conectar', ck?.value || '');
+  if (ck) ck.onkeydown = (e) => { if (e.key === 'Enter') cloud('conectar', ck.value); };
+  const cs = $('#clSync'); if (cs) cs.onclick = () => cloud('sincronizar');
+  const co = $('#clOff'); if (co) co.onclick = () => { if (confirm(T('cl_confirm_off'))) cloud('desconectar'); };
+  const cop = $('#clOpen'); if (cop) cop.onclick = () => app.openLink({ url: state.data?.cloud?.appUrl || 'https://quotavisor.pages.dev/app/' }).catch(() => toast(state.data?.cloud?.appUrl || ''));
   const cu = $('#chkUpd'); if (cu) cu.onclick = async () => {
     state.upd = { checking: true }; render();
     const r = await direct('atualizar', { acao: 'checar', periodo: state.periodo });
