@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { supabase } from './supabase.js';
 import { t, errText, useLang, setLang } from './i18n.js';
-import { Logo, ErrorBox } from './ui.jsx';
+import { Logo, ErrorBox, Icon, Avatar, AvatarStack, QuotaBar } from './ui.jsx';
 
 const redirect = () => location.origin + '/app/';
 
 // Modos: senha (padrão) · criar conta · link por e-mail · esqueci a senha.
-export default function Login() {
+export default function Login({ inviting }) {
   const lang = useLang();
-  const [mode, setMode] = useState('password');
+  const [mode, setMode] = useState(inviting ? 'signup' : 'password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
   const [sent, setSent] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -35,51 +36,120 @@ export default function Login() {
 
   const needsPassword = mode === 'password' || mode === 'signup';
   const title = { password: 'login_title', signup: 'signup_title', link: 'link_title', reset: 'reset_title' }[mode];
+  const sub = { password: 'login_sub', signup: 'signup_sub', link: 'link_sub', reset: 'reset_sub' }[mode];
   const button = { password: 'sign_in', signup: 'create_account', link: 'send_link', reset: 'send_reset' }[mode];
 
   return (
     <div className="login">
-      <div className="login-card">
-        <div className="login-brand"><Logo size={36} /> QuotaVisor</div>
-        {sent ? (
-          <div className="login-step">
-            <h1>{t('sent_title')}</h1>
-            <p className="muted">{sent}</p>
-            <button className="link" onClick={() => go('password')}>{t('back_login')}</button>
-          </div>
-        ) : (
-          <form onSubmit={submit}>
-            <h1>{t(title)}</h1>
-            <label>{t('email')}
-              <input type="email" required autoFocus autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </label>
-            {needsPassword && (
-              <label>{t('password')}
-                <input type="password" required minLength={8} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                  value={password} onChange={(e) => setPassword(e.target.value)} />
-              </label>
-            )}
-            <ErrorBox error={error} />
-            <button className="btn btn-primary full" disabled={busy}>{busy ? t('sending') : t(button)}</button>
-            <div className="login-alt">
-              {mode !== 'password' && <button type="button" className="link" onClick={() => go('password')}>{t('back_login')}</button>}
-              {mode === 'password' && <button type="button" className="link" onClick={() => go('reset')}>{t('forgot')}</button>}
-              {mode === 'password' && <button type="button" className="link" onClick={() => go('signup')}>{t('no_account')}</button>}
-              {mode === 'password' && <button type="button" className="link" onClick={() => go('link')}>{t('use_link')}</button>}
+      <aside className="login-aside">
+        <a className="login-brand light" href={lang === 'pt' ? '/pt/' : '/'}><Logo size={34} /> QuotaVisor</a>
+        <div className="aside-body">
+          <h2>{t('aside_title')}</h2>
+          <ul className="aside-list">
+            {['aside_1', 'aside_2', 'aside_3'].map((k) => <li key={k}><span><Icon name="check" size={14} stroke={3} /></span>{t(k)}</li>)}
+          </ul>
+          <div className="aside-card">
+            <div className="ac-head">
+              <span className="ac-ico">GU</span>
+              <div><b>Time Dev Ultra</b><small>Google AI Ultra</small></div>
+              <span className="pill ok dot">{t('st_ok')}</span>
             </div>
-          </form>
-        )}
-        <div className="login-foot">
-          <a href={lang === 'pt' ? '/pt/' : '/'}>{t('back_site')}</a>
-          <button className="link" onClick={() => setLang(lang === 'pt' ? 'en' : 'pt')}>{lang === 'pt' ? 'English' : 'Português'}</button>
+            <div className="ac-seats"><AvatarStack names={['Ana Lima', 'Bruno Reis', 'Carla Melo']} free={2} size={30} /><small>{t('seats_line', { used: 3, max: 5, free: 2 })}</small></div>
+            <QuotaBar label={t('weekly')} pct={72} />
+            <QuotaBar label={t('five_h')} pct={41} />
+          </div>
+          <p className="aside-quote"><Icon name="shield" size={16} />{t('aside_quote')}</p>
         </div>
-      </div>
+      </aside>
+
+      <section className="login-main">
+        <div className="login-top">
+          <a className="muted small back" href={lang === 'pt' ? '/pt/' : '/'}><Icon name="back" size={15} />{t('back_site')}</a>
+          <span className="seg tiny">
+            <button className={lang === 'pt' ? 'on' : ''} onClick={() => setLang('pt')}>PT</button>
+            <button className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>EN</button>
+          </span>
+        </div>
+
+        <div className="login-card">
+          <div className="login-brand mobile-only"><Logo size={34} /> QuotaVisor</div>
+          {inviting && !sent && <div className="alert-box info"><Icon name="users" size={17} />{t('join_banner')}</div>}
+          {sent ? (
+            <div className="login-step">
+              <span className="sent-ico"><Icon name="mail" size={26} /></span>
+              <h1>{t('sent_title')}</h1>
+              <p className="muted">{sent}</p>
+              <button className="btn btn-ghost" onClick={() => go('password')}><Icon name="back" size={16} />{t('back_login')}</button>
+            </div>
+          ) : (
+            <form onSubmit={submit}>
+              <div>
+                <h1>{t(title)}</h1>
+                <p className="muted">{t(sub)}</p>
+              </div>
+              <label>{t('email')}
+                <input type="email" required autoFocus autoComplete="email" placeholder={t('email_ph')} value={email} onChange={(e) => setEmail(e.target.value)} />
+              </label>
+              {needsPassword && (
+                <label>
+                  <span className="label-row">{t('password')}
+                    {mode === 'password' && <button type="button" className="link small" onClick={() => go('reset')}>{t('forgot')}</button>}
+                  </span>
+                  <span className="pw">
+                    <input type={show ? 'text' : 'password'} required minLength={8} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                      value={password} onChange={(e) => setPassword(e.target.value)} />
+                    <button type="button" className="pw-eye" onClick={() => setShow((s) => !s)} aria-label="show password">
+                      <Icon name={show ? 'eyeoff' : 'eye'} size={17} />
+                    </button>
+                  </span>
+                  {mode === 'signup' && <small className="muted">{t('password_rule')}</small>}
+                </label>
+              )}
+              <ErrorBox error={error} />
+              <button className="btn btn-primary btn-lg full" disabled={busy}>{busy ? t('sending') : t(button)}</button>
+              {mode === 'password' && (
+                <>
+                  <div className="divider"><span>{t('or')}</span></div>
+                  <button type="button" className="btn btn-ghost full" onClick={() => go('link')}><Icon name="mail" size={16} />{t('use_link')}</button>
+                </>
+              )}
+              <p className="login-switch">
+                {mode === 'password' && <>{t('no_account')} <button type="button" className="link" onClick={() => go('signup')}>{t('no_account_cta')}</button></>}
+                {mode === 'signup' && <>{t('have_account')} <button type="button" className="link" onClick={() => go('password')}>{t('sign_in')}</button></>}
+                {(mode === 'link' || mode === 'reset') && <button type="button" className="link" onClick={() => go('password')}>{t('back_login')}</button>}
+              </p>
+            </form>
+          )}
+        </div>
+      </section>
     </div>
   );
 }
 
-// Depois do link de recuperação, ou para quem quer definir/trocar a senha.
+// Depois do link de recuperação.
 export function SetPassword({ onDone }) {
+  return (
+    <div className="narrow">
+      <div className="card pad-lg"><PasswordForm onDone={onDone} /></div>
+    </div>
+  );
+}
+
+export function Account({ email }) {
+  return (
+    <div className="narrow stack">
+      <a className="back-link" href="#/"><Icon name="back" size={16} />{t('my_groups')}</a>
+      <h1>{t('account_title')}</h1>
+      <div className="card pad-lg account-head">
+        <Avatar name={email} size={52} />
+        <div><small className="muted">{t('signed_in_as')}</small><b>{email}</b></div>
+      </div>
+      <div className="card pad-lg"><PasswordForm /></div>
+    </div>
+  );
+}
+
+function PasswordForm({ onDone }) {
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
   const [busy, setBusy] = useState(false);
@@ -93,25 +163,25 @@ export function SetPassword({ onDone }) {
     const { error } = await supabase.auth.updateUser({ password });
     setBusy(false);
     if (error) return setError(errText(error));
-    setOk(true);
+    setOk(true); setPassword(''); setAgain('');
   }
 
   return (
-    <form className="card form narrow-card" onSubmit={save}>
+    <form className="form" onSubmit={save}>
       <h2>{t('set_password')}</h2>
-      {ok ? (
-        <>
-          <p className="muted">{t('password_saved')}</p>
-          <div><button type="button" className="btn btn-primary" onClick={onDone}>{t('continue')}</button></div>
-        </>
+      {ok && <div className="alert-box ok"><Icon name="check" size={16} />{t('password_saved')}</div>}
+      {ok && onDone ? (
+        <div><button type="button" className="btn btn-primary" onClick={onDone}>{t('continue')}</button></div>
       ) : (
         <>
-          <label>{t('new_password')}
-            <input type="password" required minLength={8} autoComplete="new-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
-          </label>
-          <label>{t('repeat_password')}
-            <input type="password" required minLength={8} autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
-          </label>
+          <div className="row">
+            <label>{t('new_password')}
+              <input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            </label>
+            <label>{t('repeat_password')}
+              <input type="password" required minLength={8} autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
+            </label>
+          </div>
           <p className="muted small">{t('password_rule')}</p>
           <ErrorBox error={error} />
           <div><button className="btn btn-primary" disabled={busy}>{t('save')}</button></div>

@@ -37,12 +37,12 @@ export default function Admin() {
       <div className="kpis six">
         {kpis.map(([k, v]) => <div key={k} className="card kpi"><span>{t(k)}</span><strong>{v}</strong></div>)}
       </div>
-      <div className="card scroll">
+      <div className="card scroll table-card">
         <h3>{t('adm_ws')}</h3>
         <table>
           <thead><tr>
-            <th>{t('team_name')}</th><th>{t('adm_owner')}</th><th className="num">{t('tab_members')}</th>
-            <th className="num">{t('tab_keys')}</th><th className="num">{t('adm_tokens')}</th><th>{t('adm_last')}</th>
+            <th>{t('team_name')}</th><th>{t('adm_owner')}</th><th className="num">{t('tab_members_short')}</th>
+            <th className="num">{t('tab_keys_short')}</th><th className="num">{t('adm_tokens')}</th><th>{t('adm_last')}</th>
             <th>{t('plan')}</th><th>{t('adm_status')}</th><th>{t('max_members')}</th><th />
           </tr></thead>
           <tbody>{rows.map((r) => <WsRow key={r.id} r={r} onSaved={load} />)}</tbody>

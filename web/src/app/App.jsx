@@ -1,18 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { GroupsCtx, useGroups } from './groups.js';
 import { supabase } from './supabase.js';
 import { t, useLang, setLang } from './i18n.js';
-import { Logo } from './ui.jsx';
-import Login, { SetPassword } from './Login.jsx';
-import Home from './Home.jsx';
+import { Logo, Icon, Avatar, Dropdown, GroupIcon } from './ui.jsx';
+import Login, { Account, SetPassword } from './Login.jsx';
+import Home, { CreateGroupModal } from './Home.jsx';
 import Workspace from './Workspace.jsx';
+import Join from './Join.jsx';
 import Admin from './Admin.jsx';
 
-// Rotas por hash: #/ · #/w/<id>/<aba> · #/admin
+// Rotas por hash: #/ · #/w/<id>/<aba> · #/join/<código> · #/account · #/admin
 function useRoute() {
   const read = () => (location.hash.replace(/^#\/?/, '') || '').split('/').filter(Boolean);
   const [route, setRoute] = useState(read);
   useEffect(() => {
-    const on = () => setRoute(read());
+    const on = () => { setRoute(read()); window.scrollTo(0, 0); };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
@@ -26,6 +28,12 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [ready, setReady] = useState(false);
   const [recovery, setRecovery] = useState(false);
+  const [groups, setGroups] = useState(null);
+  const [creating, setCreating] = useState(false);
+  const [query, setQuery] = useState('');
+
+  // Link de convite aberto sem login: guarda o código para depois do login.
+  if (session === null && route[0] === 'join' && route[1]) localStorage.setItem('qv_join', route[1]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -36,45 +44,134 @@ export default function App() {
     return () => sub.subscription.unsubscribe();
   }, []);
 
+  const loadGroups = useCallback(async () => {
+    const { data } = await supabase.rpc('qv_my_workspaces');
+    setGroups(data || []);
+  }, []);
+
   const userId = session?.user?.id;
   useEffect(() => {
-    if (!userId) { setReady(false); setIsAdmin(false); return; }
+    if (!userId) { setReady(false); setIsAdmin(false); setGroups(null); return; }
     let alive = true;
     (async () => {
       await supabase.rpc('qv_accept_invites');
-      const { data } = await supabase.from('platform_admins').select('user_id').maybeSingle();
-      if (alive) { setIsAdmin(!!data); setReady(true); }
+      const [{ data }] = await Promise.all([supabase.from('platform_admins').select('user_id').maybeSingle(), loadGroups()]);
+      if (!alive) return;
+      setIsAdmin(!!data); setReady(true);
+      const code = localStorage.getItem('qv_join');
+      if (code && !location.hash.startsWith('#/join/')) location.hash = `#/join/${code}`;
     })();
     return () => { alive = false; };
-  }, [userId]);
+  }, [userId, loadGroups]);
+
+  const ctx = useMemo(() => ({ groups, reload: loadGroups, openCreate: () => setCreating(true) }), [groups, loadGroups]);
 
   if (session === undefined) return <div className="center muted">{t('loading')}</div>;
-  if (!session) return <Login />;
+  if (!session) return <Login inviting={!!localStorage.getItem('qv_join')} />;
 
   const [section, id, tab] = route;
   let page;
   if (recovery) page = <SetPassword onDone={() => { setRecovery(false); location.hash = '#/'; }} />;
   else if (!ready) page = <div className="center muted">{t('loading')}</div>;
-  else if (section === 'account') page = <SetPassword onDone={() => { location.hash = '#/'; }} />;
+  else if (section === 'account') page = <Account email={session.user.email} />;
   else if (section === 'admin' && isAdmin) page = <Admin />;
+  else if (section === 'join' && id) page = <Join key={id} code={id} />;
   else if (section === 'w' && id) page = <Workspace key={id} id={id} tab={tab || 'overview'} userId={userId} />;
-  else page = <Home />;
+  else page = <Home query={query} />;
 
   return (
-    <div className="shell" data-lang={lang}>
-      <header className="top">
-        <a className="brand" href="#/"><Logo /> QuotaVisor</a>
-        <nav>
-          <a href="#/" className={!section || section === 'w' ? 'on' : ''}>{t('teams')}</a>
-          {isAdmin && <a href="#/admin" className={section === 'admin' ? 'on' : ''}>{t('admin')}</a>}
-        </nav>
-        <div className="top-right">
-          <button className="link" onClick={() => setLang(lang === 'pt' ? 'en' : 'pt')}>{lang === 'pt' ? 'EN' : 'PT'}</button>
-          <a href="#/account" className="muted email" title={t('set_password')}>{session.user.email}</a>
-          <button className="btn btn-sm" onClick={() => supabase.auth.signOut()}>{t('signOut')}</button>
+    <GroupsCtx.Provider value={ctx}>
+      <div className="shell" data-lang={lang}>
+        <Topbar email={session.user.email} isAdmin={isAdmin} section={section} query={query} setQuery={setQuery} lang={lang} />
+        <main className="page">{page}</main>
+        {creating && <CreateGroupModal onClose={() => setCreating(false)} />}
+      </div>
+    </GroupsCtx.Provider>
+  );
+}
+
+function Topbar({ email, isAdmin, section, query, setQuery, lang }) {
+  const { groups, openCreate } = useGroups();
+  const [focus, setFocus] = useState(false);
+  const list = groups || [];
+  const q = query.trim().toLowerCase();
+  const matches = q ? list.filter((g) => (g.name + ' ' + (g.subscription_name || '')).toLowerCase().includes(q)).slice(0, 6) : [];
+  const onHome = !section;
+
+  const alerts = [];
+  for (const g of list) {
+    const vals = [g.weekly_pct, g.five_pct].filter((v) => v != null).map(Number);
+    const low = vals.length ? Math.min(...vals) : null;
+    if (low != null && low < 25) alerts.push({ g, kind: low < 10 ? 'bad' : 'warn', text: t('notif_low', { n: Math.round(low) }) });
+    if (g.scope === 'team' && g.pending_invites > 0) alerts.push({ g, kind: 'info', text: t('notif_invites', { n: g.pending_invites }) });
+  }
+
+  const go = (g) => { setQuery(''); location.hash = `#/w/${g.id}`; };
+
+  return (
+    <header className="top">
+      <div className="top-in">
+        <a className="brand" href="#/"><Logo /> <span>QuotaVisor</span></a>
+
+        <div className={'search' + (focus && q && !onHome ? ' open' : '')}>
+          <Icon name="search" size={17} />
+          <input value={query} placeholder={t('search_ph')} aria-label={t('search_ph')}
+            onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && matches[0]) go(matches[0]);
+              if (e.key === 'Escape') setQuery('');
+            }} />
+          {focus && q && !onHome && (
+            <div className="search-res">
+              {matches.length === 0 ? <div className="muted small pad">{t('search_none')}</div> : matches.map((g) => (
+                <button key={g.id} onMouseDown={() => go(g)}>
+                  <GroupIcon name={g.name} color={g.color} size={30} />
+                  <span><b>{g.name}</b><small>{g.subscription_name || t('role_' + g.my_role)}</small></span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-      </header>
-      <main className="page">{page}</main>
-    </div>
+
+        <div className="top-right">
+          <button className="btn btn-primary btn-create" onClick={openCreate}><Icon name="plus" size={17} /><span>{t('create_group')}</span></button>
+
+          <Dropdown trigger={({ toggle }) => (
+            <button className="icon-btn bell" onClick={toggle} aria-label={t('notifications')}>
+              <Icon name="bell" size={19} />{alerts.length > 0 && <span className="badge-dot">{alerts.length}</span>}
+            </button>
+          )}>
+            <div className="dd-title">{t('notifications')}</div>
+            {alerts.length === 0 ? <div className="dd-empty">{t('no_notifications')}</div> : alerts.map((a, i) => (
+              <a key={i} className="dd-item notif" href={`#/w/${a.g.id}/${a.kind === 'info' ? 'members' : 'overview'}`} data-close>
+                <span className={'nd ' + a.kind} />
+                <span><b>{a.g.name}</b><small>{a.text}</small></span>
+              </a>
+            ))}
+          </Dropdown>
+
+          <Dropdown trigger={({ toggle }) => (
+            <button className="avatar-btn" onClick={toggle} aria-label={t('account')}>
+              <Avatar name={email} size={34} /><Icon name="chevron" size={15} />
+            </button>
+          )}>
+            <div className="dd-user"><Avatar name={email} size={38} /><span><small>{t('signed_in_as')}</small><b>{email}</b></span></div>
+            <a className="dd-item" href="#/" data-close><Icon name="users" />{t('my_groups')}</a>
+            <a className="dd-item" href="#/account" data-close><Icon name="lock" />{t('account')}</a>
+            {isAdmin && <a className="dd-item" href="#/admin" data-close><Icon name="shield" />{t('admin')}</a>}
+            <div className="dd-item lang-row">
+              <Icon name="globe" />{t('language')}
+              <span className="seg tiny">
+                <button className={lang === 'pt' ? 'on' : ''} onClick={() => setLang('pt')}>PT</button>
+                <button className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>EN</button>
+              </span>
+            </div>
+            <div className="dd-sep" />
+            <button className="dd-item danger" onClick={() => supabase.auth.signOut()} data-close><Icon name="logout" />{t('signOut')}</button>
+          </Dropdown>
+        </div>
+      </div>
+    </header>
   );
 }
