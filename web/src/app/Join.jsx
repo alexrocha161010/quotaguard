@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from './supabase.js';
 import { t, errText } from './i18n.js';
-import { useGroups } from './groups.js';
+import { useGroups, seatSplit } from './groups.js';
 import { ErrorBox, GroupIcon, Icon, fmtMoney } from './ui.jsx';
 
 // #/join/<código>: prévia do grupo e botão para ocupar uma vaga.
@@ -44,7 +44,7 @@ export default function Join({ code }) {
 
   const full = !p.already_member && p.seats_used >= p.max_members;
   const free = Math.max(0, p.max_members - p.seats_used);
-  const perSeat = p.monthly_price ? Number(p.monthly_price) / p.max_members : null;
+  const { perSeat, paying, ownerPays } = seatSplit(p);
 
   return (
     <div className="join">
@@ -58,6 +58,9 @@ export default function Join({ code }) {
           <div><b>{free}</b><small>{t('seat_free')}</small></div>
           {perSeat != null && <div><b>{fmtMoney(perSeat, p.currency)}</b><small>{t('per_seat', { v: '' }).replace(/^\//, '')}</small></div>}
         </div>
+        {perSeat != null && !ownerPays && (
+          <small className="muted">{t('mk_total_exempt', { v: fmtMoney(Number(p.monthly_price), p.currency), n: paying })}</small>
+        )}
         {p.already_member ? (
           <>
             <p className="muted">{t('join_already')}</p>

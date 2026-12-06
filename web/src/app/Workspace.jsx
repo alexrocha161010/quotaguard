@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase.js';
 import { t, errText } from './i18n.js';
-import { useGroups } from './groups.js';
+import { useGroups, seatSplit } from './groups.js';
 import { GroupFields, groupParams } from './Home.jsx';
 import { JoinRequests } from './Market.jsx';
 import {
@@ -25,7 +25,7 @@ export default function Workspace({ id, tab, userId }) {
 
   const reload = useCallback(async () => {
     const [{ data: w }, { data: m }] = await Promise.all([
-      supabase.from('workspaces').select('id, name, plan, status, max_members, subscription_name, monthly_price, currency, color, category, is_listed, description').eq('id', id).maybeSingle(),
+      supabase.from('workspaces').select('id, name, plan, status, max_members, owner_pays, subscription_name, monthly_price, currency, color, category, is_listed, description').eq('id', id).maybeSingle(),
       supabase.from('workspace_members').select('id, user_id, display_name, role, status, created_at').eq('workspace_id', id).order('created_at'),
     ]);
     if (!w) return setMissing(true);
@@ -54,7 +54,7 @@ export default function Workspace({ id, tab, userId }) {
   const tabs = [['overview', 'chart'], ['members', 'users'], ['keys', 'key'], ...(isAdmin ? [['settings', 'settings']] : [])];
   const cur = tabs.some(([k]) => k === tab) ? tab : 'overview';
   const used = members.length + invites.length;
-  const perSeat = ws.monthly_price ? Number(ws.monthly_price) / ws.max_members : null;
+  const { perSeat } = seatSplit(ws);
 
   return (
     <div className="stack">
@@ -257,7 +257,10 @@ function Members({ ws, members, invites, tokens, me, role, reload, onInvite }) {
   const canSee = (m) => isAdmin || m.id === me?.id;
   const canRemove = (m) => m.role !== 'owner' && m.id !== me?.id && (role === 'owner' || (role === 'admin' && m.role === 'member'));
   const free = Math.max(0, ws.max_members - members.length - invites.length);
-  const perSeat = ws.monthly_price ? Number(ws.monthly_price) / ws.max_members : null;
+  const { perSeat, paying, ownerPays } = seatSplit(ws);
+  const splitNote = !ownerPays
+    ? [ws.subscription_name, t('split_exempt_note', { n: paying })].filter(Boolean).join(' · ')
+    : (ws.subscription_name || '');
 
   return (
     <div className="stack">
@@ -269,7 +272,7 @@ function Members({ ws, members, invites, tokens, me, role, reload, onInvite }) {
           <span className="kpi-ico emerald"><Icon name="wallet" size={19} /></span>
           <div>
             <b>{t('price_split_v', { v: fmtMoney(perSeat, ws.currency), total: fmtMoney(Number(ws.monthly_price), ws.currency) })}</b>
-            <small className="muted">{ws.subscription_name || ''}</small>
+            {splitNote && <small className="muted">{splitNote}</small>}
           </div>
         </div>
       )}
@@ -524,7 +527,7 @@ function Keys({ ws, members, me, isAdmin, tokens, reload }) {
 function Settings({ ws, seatsUsed, reload }) {
   const [v, setV] = useState({
     name: ws.name, subscription: ws.subscription_name || '', price: ws.monthly_price ?? '', currency: ws.currency, color: ws.color,
-    category: ws.category, seats: ws.max_members, listed: ws.is_listed, description: ws.description || '',
+    category: ws.category, seats: ws.max_members, ownerPays: ws.owner_pays !== false, listed: ws.is_listed, description: ws.description || '',
   });
   const [error, setError] = useState('');
   const [ok, setOk] = useState(false);
@@ -554,7 +557,8 @@ function Settings({ ws, seatsUsed, reload }) {
         <h2>{t('plan_info')}</h2>
         <dl className="facts">
           <dt>{t('plan')}</dt><dd><span className="tag">{t('plan_' + ws.plan)}</span></dd>
-          <dt>{t('max_members')}</dt><dd>{ws.max_members}</dd>
+          <dt>{t('max_members')}</dt><dd>{ws.max_members} <span className="muted small">({t('seats_breakdown', { add: Math.max(0, ws.max_members - 1) })})</span></dd>
+          <dt>{t('split_mode')}</dt><dd>{ws.owner_pays === false ? t('split_exempt_short', { n: Math.max(1, ws.max_members - 1) }) : t('split_all_short', { n: ws.max_members })}</dd>
         </dl>
         <p className="muted small">{t('plan_info_hint')}</p>
       </div>

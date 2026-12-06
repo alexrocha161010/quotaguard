@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase.js';
 import { t, errText } from './i18n.js';
-import { useGroups } from './groups.js';
+import { useGroups, seatSplit } from './groups.js';
 import { CATEGORIES, findService } from './catalog.js';
 import { ErrorBox, Icon, Modal, AvatarStack, GroupIcon, fmtMoney, timeAgo } from './ui.jsx';
 
@@ -80,7 +80,7 @@ export default function Explore({ cat, initialQuery = '' }) {
   );
 }
 
-const perSeatOf = (g) => (g.monthly_price ? Number(g.monthly_price) / g.max_members : null);
+const perSeatOf = (g) => seatSplit(g).perSeat;
 
 function seatText(free) {
   if (free <= 0) return t('mk_full');
@@ -138,7 +138,7 @@ export function GroupPage({ id }) {
   );
 
   const free = g.max_members - g.seats_used;
-  const ps = perSeatOf(g);
+  const { perSeat: ps, paying, ownerPays } = seatSplit(g);
   const cat = CATEGORIES.find((c) => c.id === g.category);
 
   async function cancel() {
@@ -176,7 +176,7 @@ export function GroupPage({ id }) {
         <aside className="card gp-side">
           <span className="muted small">{t('mk_per_seat')}</span>
           <div className="gp-price">{ps != null ? fmtMoney(ps, g.currency) : t('mk_price_free')}{ps != null && <small>{t('mk_per_month')}</small>}</div>
-          {g.monthly_price != null && <small className="muted">{t('mk_total', { v: fmtMoney(Number(g.monthly_price), g.currency), n: g.max_members })}</small>}
+          {ps != null && <small className="muted">{t(ownerPays ? 'mk_total' : 'mk_total_exempt', { v: fmtMoney(Number(g.monthly_price), g.currency), n: paying })}</small>}
           <span className="gp-seats">{seatText(free)}</span>
           <ErrorBox error={error} />
           {g.my_status === 'member' ? (

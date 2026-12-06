@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { supabase } from './supabase.js';
 import { t, errText, locale } from './i18n.js';
-import { useGroups } from './groups.js';
+import { useGroups, seatSplit } from './groups.js';
 import {
   ErrorBox, Icon, Modal, AvatarStack, GroupIcon, QuotaBar, StatusPill, fmtNum, fmtMoney, GROUP_COLORS, timeAgo,
   Combobox, Select, Stepper, Toggle,
@@ -60,7 +60,7 @@ function GroupCard({ g }) {
   const names = (g.members || []).map((m) => m.name);
   const used = g.members_count + (g.pending_invites || 0);
   const free = Math.max(0, g.max_members - used);
-  const perSeat = g.monthly_price ? Number(g.monthly_price) / g.max_members : null;
+  const { perSeat } = seatSplit(g);
   const machines = g.machines_7d === 1 ? t('machine_1') : g.machines_7d ? t('machines_n', { n: g.machines_7d }) : t('no_machines');
 
   return (
@@ -104,7 +104,9 @@ export function GroupFields({ v, set, withDisplay, seatsMin = 2 }) {
   const field = (k) => (e) => set({ ...v, [k]: e.target.value });
   const groups = CATEGORIES.map((c) => ({ id: c.id, label: t('cat_' + c.id), icon: c.icon, items: SERVICES.filter((s) => s.category === c.id) }));
   const seats = Number(v.seats) || 0;
-  const perSeat = v.price !== '' && seats ? Number(v.price) / seats : null;
+  const additional = v.seats === '' ? '' : Math.max(1, seats - 1);
+  const ownerPays = v.ownerPays !== false;
+  const { perSeat, paying } = seatSplit({ max_members: seats, monthly_price: v.price, owner_pays: ownerPays });
   return (
     <>
       <label>{t('group_name')}
@@ -124,7 +126,7 @@ export function GroupFields({ v, set, withDisplay, seatsMin = 2 }) {
             options={CATEGORIES.map((c) => ({ value: c.id, label: t('cat_' + c.id), icon: c.icon }))} />
         </div>
       </div>
-      <div className="row">
+      <div className="row row-seats">
         <label className="grow">{t('monthly_price')}
           <input type="number" min="0" step="0.01" inputMode="decimal" placeholder="0,00" value={v.price} onChange={field('price')} />
         </label>
@@ -133,14 +135,26 @@ export function GroupFields({ v, set, withDisplay, seatsMin = 2 }) {
           <Select value={v.currency} onChange={(x) => set({ ...v, currency: x })} ariaLabel={t('currency')}
             options={[['BRL', 'Real'], ['USD', 'Dólar'], ['EUR', 'Euro']].map(([c, n]) => ({ value: c, label: c, hint: n }))} />
         </div>
-        <div className="field narrow-field">
-          <span className="field-label">{t('max_members')}</span>
-          <Stepper value={v.seats} min={seatsMin} max={20} ariaLabel={t('max_members')} onChange={(x) => set({ ...v, seats: x })} />
+        <div className="field narrow-field seats-field">
+          <span className="field-label">{t('additional_seats')}</span>
+          <Stepper value={additional} min={Math.max(1, seatsMin - 1)} max={19} ariaLabel={t('additional_seats')}
+            onChange={(x) => set({ ...v, seats: x === '' ? '' : x + 1 })} />
         </div>
       </div>
       <small className="muted hint">
-        {perSeat != null ? t('per_seat_preview', { v: fmtMoney(perSeat, v.currency), n: seats }) : t('monthly_hint')}
+        {perSeat != null
+          ? t(ownerPays ? 'per_seat_preview_all' : 'per_seat_preview_exempt', {
+              v: fmtMoney(perSeat, v.currency), total: seats, add: Math.max(1, seats - 1), paying,
+            })
+          : seats >= 2
+            ? t('seats_total_hint', { total: seats, add: seats - 1 })
+            : t('monthly_hint')}
       </small>
+      <div className="listing-box">
+        <Toggle checked={!ownerPays} onChange={(x) => set({ ...v, ownerPays: !x })}
+          label={t('owner_exempt_toggle')}
+          hint={t('owner_exempt_hint', { n: Math.max(1, (seats || 6) - 1) })} />
+      </div>
       <div className="field">
         <span className="field-label">{t('color')}</span>
         <div className="swatches">
@@ -172,13 +186,14 @@ export const groupParams = (v) => ({
   p_name: v.name, p_subscription_name: v.subscription || null,
   p_monthly_price: v.price === '' ? null : Number(v.price), p_currency: v.currency, p_color: v.color,
   p_category: v.category, p_is_listed: !!v.listed, p_description: v.description || '', p_max_members: Number(v.seats) || null,
+  p_owner_pays: v.ownerPays !== false,
 });
 
 export function CreateGroupModal({ onClose }) {
   const { reload } = useGroups();
   const [v, setV] = useState({
     name: '', subscription: '', price: '', currency: locale() === 'pt-BR' ? 'BRL' : 'USD', color: 'teal', display: '',
-    category: 'assistants', seats: 6, listed: false, description: '',
+    category: 'assistants', seats: 6, ownerPays: true, listed: false, description: '',
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
