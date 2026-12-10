@@ -299,6 +299,30 @@ function Usage({ ws, members, me, isAdmin }) {
 
   const maxMemberTok = stats.memberRows[0]?.[1].total || 1;
   const maxModelTok = stats.modelRows[0]?.[1] || 1;
+  const topUser = useMemo(() => {
+    const first = stats.memberRows[0];
+    if (!first) return '—';
+    const name = memberMap.get(first[0])?.display_name || '—';
+    const pct = stats.total ? Math.round((first[1].total / stats.total) * 100) : 0;
+    return `${name} (${pct}%)`;
+  }, [stats, memberMap]);
+
+  // Ranking unificado: junta uso + cota (5h e semanal) em 1 linha por membro.
+  const ranking = useMemo(() => {
+    const ids = new Set([
+      ...stats.memberRows.map(([id]) => id),
+      ...quotaByMember.keys(),
+    ]);
+    return [...ids]
+      .map((id) => {
+        const u = stats.memberRows.find(([mid]) => mid === id)?.[1] || { total: 0, uncached: 0, calls: 0 };
+        const qList = quotaByMember.get(id) || [];
+        const q5h = qList.find((x) => x.window_kind === '5h');
+        const qWk = qList.find((x) => x.window_kind === 'weekly');
+        return { id, m: memberMap.get(id), ...u, q5h, qWk };
+      })
+      .sort((a, b) => b.total - a.total || b.calls - a.calls);
+  }, [stats.memberRows, quotaByMember, memberMap]);
 
   return (
     <div className="stack">
@@ -319,77 +343,63 @@ function Usage({ ws, members, me, isAdmin }) {
 
       <div className="kpis">
         <Kpi icon="zap" tone="teal" label={t('us_total_tokens')} value={fmtTok(stats.total)} />
-        <Kpi icon="cpu" tone="indigo" label={t('us_uncached')} value={fmtTok(stats.uncached)} />
+        <Kpi icon="users" tone="indigo" label={t('us_top_user')} value={topUser} />
         <Kpi icon="activity" tone="violet" label={t('us_calls')} value={stats.calls.toLocaleString(locale())} />
         <Kpi icon="gauge" tone={lowestQuota == null ? 'slate' : quotaTone(lowestQuota)} label={t('us_quota_low')} value={lowestQuota != null ? `${Math.round(lowestQuota)}%` : '—'} />
       </div>
 
-      <div className="card stack">
-        <div className="card-head">
-          <h3>{t('us_quota_title')}</h3>
-        </div>
-        {quotas.length === 0 ? (
-          <p className="muted small">{t('us_quota_empty')}</p>
-        ) : (
-          <div className="pool">
-            {[...quotaByMember.entries()].map(([mid, list]) => {
-              const m = memberMap.get(mid);
-              const latest = list.reduce((a, b) => (a.captured_at > b.captured_at ? a : b));
-              return (
-                <div className="pool-row" key={mid}>
-                  <Avatar name={m?.display_name || '?'} size={36} />
-                  <div className="pool-main">
-                    <div className="pool-top">
-                      <b>{m?.display_name || '—'}</b>
-                      <span className="muted small">{t('us_updated', { d: timeAgo(latest.captured_at) })}</span>
-                    </div>
-                    <div className="split-2">
-                      {list.sort((a, b) => a.window_kind.localeCompare(b.window_kind)).map((q) => {
-                        const pct = Math.round(Number(q.remaining_pct) || 0);
-                        const tone = quotaTone(pct);
-                        return (
-                          <div className="qbar" key={q.window_kind}>
-                            <div className="qbar-top">
-                              <span>{q.window_kind === '5h' ? t('us_win_5h') : t('us_win_weekly')}</span>
-                              <b className={tone}>{pct}%</b>
-                            </div>
-                            <div className={'meter ' + tone}><i style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} /></div>
-                            {q.resets_at && <span className="muted small">{t('us_resets', { d: fmtDate(q.resets_at) })}</span>}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
       <div className="split-2">
-        <div className="card stack">
-          <h3>{t('us_by_member')}</h3>
-          {stats.memberRows.length === 0 ? (
+        <div className="card table-card">
+          <h3>{t('us_ranking_title')}</h3>
+          {ranking.length === 0 ? (
             <p className="muted small">{t('us_no_data')}</p>
           ) : (
-            <div className="pool">
-              {stats.memberRows.map(([mid, v]) => {
-                const m = memberMap.get(mid);
-                const w = Math.round((v.total / maxMemberTok) * 100);
-                return (
-                  <div className="pool-row" key={mid}>
-                    <Avatar name={m?.display_name || '?'} size={34} />
-                    <div className="pool-main">
-                      <div className="pool-top">
-                        <b>{m?.display_name || '—'}</b>
-                        <span className="num">{fmtTok(v.total)} · <span className="muted small">{v.calls}</span></span>
-                      </div>
-                      <div className="meter thin brand"><i style={{ width: `${w}%` }} /></div>
-                    </div>
-                  </div>
-                );
-              })}
+            <div style={{ overflowX: 'auto' }}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>{t('us_col_member')}</th>
+                    <th className="num">{t('us_col_tokens')}</th>
+                    <th className="num">{t('us_col_calls')}</th>
+                    <th className="num">{t('us_col_5h')}</th>
+                    <th className="num">{t('us_col_weekly')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ranking.map((r, idx) => {
+                    const share = stats.total ? Math.round((r.total / stats.total) * 100) : 0;
+                    const barW = Math.round((r.total / maxMemberTok) * 100);
+                    const p5 = r.q5h ? Math.round(Number(r.q5h.remaining_pct) || 0) : null;
+                    const pw = r.qWk ? Math.round(Number(r.qWk.remaining_pct) || 0) : null;
+                    return (
+                      <tr key={r.id}>
+                        <td className="muted">{idx + 1}</td>
+                        <td>
+                          <div className="seat-mini">
+                            <Avatar name={r.m?.display_name || '?'} size={30} />
+                            <div>
+                              <b>{r.m?.display_name || '—'}</b>
+                              {share > 0 && <div className="muted small">{t('us_share_of_group', { pct: share })}</div>}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="num" style={{ minWidth: 120 }}>
+                          <div><b>{fmtTok(r.total)}</b></div>
+                          <div className="meter thin brand" style={{ marginTop: 4 }}><i style={{ width: `${barW}%` }} /></div>
+                        </td>
+                        <td className="num">{r.calls.toLocaleString(locale())}</td>
+                        <td className="num">
+                          {p5 != null ? <span className={'pill ' + quotaTone(p5)}>{p5}%</span> : <span className="muted">—</span>}
+                        </td>
+                        <td className="num">
+                          {pw != null ? <span className={'pill ' + quotaTone(pw)}>{pw}%</span> : <span className="muted">—</span>}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
@@ -400,7 +410,7 @@ function Usage({ ws, members, me, isAdmin }) {
             <p className="muted small">{t('us_no_data')}</p>
           ) : (
             <div className="models">
-              {stats.modelRows.map(([model, v]) => {
+              {stats.modelRows.slice(0, 8).map(([model, v]) => {
                 const pct = stats.total ? Math.round((v / stats.total) * 100) : 0;
                 const w = Math.round((v / maxModelTok) * 100);
                 return (
