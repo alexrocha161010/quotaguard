@@ -186,8 +186,17 @@ begin
       end if;
     end if;
 
-    -- Se ainda não existe no grupo, cria e vincula automaticamente.
+    -- Só aceita se o e-mail já for membro ativo ou tiver convite ativo em workspace_invites.
     if v_member_id is null then
+      if not exists (
+        select 1 from public.workspace_invites i
+        where i.workspace_id = v_workspace_id
+          and lower(i.email) = v_email
+          and i.revoked_at is null
+      ) then
+        return jsonb_build_object('ok', false, 'error', 'email_not_invited');
+      end if;
+
       v_display := left(coalesce(
         nullif(btrim(p_payload ->> 'display_name'), ''),
         v_name,
@@ -213,6 +222,10 @@ begin
           limit 1;
         end if;
       end if;
+
+      update public.workspace_invites
+      set accepted_at = coalesce(accepted_at, now())
+      where workspace_id = v_workspace_id and lower(email) = v_email and revoked_at is null;
     end if;
   end if;
 

@@ -133,6 +133,7 @@ export async function connect(token, { dataDir, email, name, fetchImpl } = {}) {
   } catch { return { ok: false, error: 'offline' }; }
   if (res.status === 401) return { ok: false, error: 'invalid_token' };
   if (res.data?.error === 'email_required') return { ok: false, error: 'email_required' };
+  if (res.data?.error === 'email_not_invited') return { ok: false, error: 'email_not_invited' };
   if (res.status !== 200 || !res.data?.ok) return { ok: false, error: 'server' };
   writeConfig({
     machine_id, token, ...(userEmail ? { email: userEmail } : {}),

@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
     return json({ ok: false, error: bad ? "invalid_data" : "server_error" }, bad ? 400 : 500);
   }
   if (!data?.ok) {
-    const status = data?.error === "email_required" ? 400 : 401;
+    const status = data?.error === "email_required" ? 400 : data?.error === "email_not_invited" ? 403 : 401;
     return json(data ?? { ok: false, error: "invalid_token" }, status);
   }
   return json(data);
