@@ -14,8 +14,12 @@ It runs only on the user's machine, sends nothing out, and stores only numbers (
    - It must be **22.13 or newer**.
    - If missing or older, ask the user to install the LTS from https://nodejs.org
      (macOS with Homebrew: `brew install node`). Don't install anything without their OK.
-2. **Install:** run `npx -y github:alexrocha161010/quotaguard` **in Antigravity's terminal** (your normal command tool).
-   - If the user also provided a QuotaVisor key (`qvg_...` or `qg_...`), pass `--key <KEY>` so it connects to the group automatically: `npx -y github:alexrocha161010/quotaguard --key <KEY>`.
+2. **Install:** run this **in Antigravity's terminal** (your normal command tool). It downloads a tarball, so **git is not needed**:
+   - macOS / Linux: `npx -y https://codeload.github.com/alexrocha161010/quotaguard/tar.gz/refs/heads/main`
+   - Windows (PowerShell): `npx.cmd -y https://codeload.github.com/alexrocha161010/quotaguard/tar.gz/refs/heads/main`
+     (PowerShell blocks `npx.ps1` by default; `npx.cmd` avoids it. Don't change the execution policy.)
+   - If the user also provided a QuotaVisor key (`qvg_...` or `qg_...`), append `--key <KEY>` so it connects to the group automatically.
+   - Avoid the `github:alexrocha161010/quotaguard` form: it needs git installed and fails silently (exit 1, no output) without it.
    The installer copies the plugin into `~/.gemini/config/plugins/quotaguard`, Antigravity picks it up by itself,
    and the installer then checks with Antigravity and prints one of:
    - `…ENABLED / ATIVO…` → done. Tell the user to open the **QuotaGuard** panel in the sidebar.
@@ -31,13 +35,15 @@ No Antigravity restart needed.
 
 ## Uninstall
 
-Run `npx -y github:alexrocha161010/quotaguard --remove`.
+Run the install command from step 2 with `--remove` at the end.
 Antigravity's **Remove** button also works.
 
 ## Common problems
 
 | Symptom | What to do |
 |---|---|
+| `npx.ps1 cannot be loaded` / running scripts is disabled (Windows) | Use `npx.cmd` instead of `npx`. |
+| Exit code 1 with no output | Usually missing git with the `github:` form: use the tarball URL from step 2. Run again with `--loglevel=info` to see the error. |
 | `needs Node 22.13` | Update Node (step 1) and run again. |
 | `…was not created by this installer` | Another plugin uses that folder name: ask the user before touching it. |
 | Plugin doesn't show in Plugins | Run the install command again; if still missing, quit and reopen Antigravity. |

@@ -21,12 +21,12 @@ Conversation text is never stored or sent anywhere.
 > "install this for me". The guide for the AI is in [AGENTS.md](AGENTS.md).
 >
 > **For AI assistants:** follow [AGENTS.md](AGENTS.md). Summary: check `node -v` (≥ 22.13), run
-> `npx -y github:alexrocha161010/quotaguard`, then tell the user to enable the plugin under **Plugins → QuotaGuard**.
+> `npx -y https://codeload.github.com/alexrocha161010/quotaguard/tar.gz/refs/heads/main` (Windows: `npx.cmd`), then tell the user to enable the plugin under **Plugins → QuotaGuard**.
 
 Requirements: Antigravity and [Node.js](https://nodejs.org) 22.13 or newer. Works on macOS, Windows and Linux.
 
 ```bash
-npx github:alexrocha161010/quotaguard
+npx -y https://codeload.github.com/alexrocha161010/quotaguard/tar.gz/refs/heads/main
 ```
 
 Antigravity picks the plugin up by itself, no restart. Open the **QuotaGuard** panel in the sidebar.
@@ -40,7 +40,7 @@ New code loads on its own; if the dashboard asks, close and reopen it.
 ## Uninstall
 
 ```bash
-npx github:alexrocha161010/quotaguard --remove
+npx -y https://codeload.github.com/alexrocha161010/quotaguard/tar.gz/refs/heads/main --remove
 ```
 
 Antigravity's **Remove** button works too.

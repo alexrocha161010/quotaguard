@@ -44,7 +44,7 @@ const M = {
     disabled: 'Antigravity loaded QuotaGuard but it is turned OFF: open Plugins → QuotaGuard and turn it on.',
     notSeen: 'Antigravity has not listed QuotaGuard yet. Open Plugins; if it is not there in a few seconds, quit Antigravity completely and open it again.',
     manual: 'Done. In Antigravity: open Plugins and check QuotaGuard is listed and on, then open the QuotaGuard panel in the sidebar.',
-    remove: 'To uninstall: npx github:alexrocha161010/quotaguard --remove (or the Remove button in Antigravity).',
+    remove: 'To uninstall: run the install command again with --remove (or the Remove button in Antigravity).',
   },
   pt: {
     node: (v) => `precisa do Node 22.13 ou mais novo (você tem ${v}). Baixe em https://nodejs.org`,
@@ -59,7 +59,7 @@ const M = {
     disabled: 'O Antigravity carregou o QuotaGuard, mas ele está DESLIGADO: abra Plugins → QuotaGuard e ligue.',
     notSeen: 'O Antigravity ainda não listou o QuotaGuard. Abra Plugins; se não aparecer em alguns segundos, feche o Antigravity por completo e abra de novo.',
     manual: 'Pronto. No Antigravity: abra Plugins, confira se o QuotaGuard está na lista e ligado, e abra o painel QuotaGuard na barra lateral.',
-    remove: 'Para remover: npx github:alexrocha161010/quotaguard --remove (ou o botão Remove do Antigravity).',
+    remove: 'Para remover: rode o comando de instalação de novo com --remove (ou o botão Remove do Antigravity).',
   },
 }[L] || {};
 const say = (m) => console.log(`QuotaGuard · ${m}`);

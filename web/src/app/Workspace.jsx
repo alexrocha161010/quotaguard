@@ -276,11 +276,25 @@ function Usage({ ws, members, me, isAdmin }) {
     await load();
   }
 
+  // Instala pelo .tar.gz (não precisa de git) e usa npx.cmd no Windows (o PowerShell bloqueia npx.ps1).
   const buildGroupPrompt = (key) => {
     if (!key) return '';
+    const url = 'https://codeload.github.com/alexrocha161010/quotaguard/tar.gz/refs/heads/main';
     return locale().startsWith('pt')
-      ? `Instale o plugin QuotaGuard deste repositório e conecte automaticamente ao meu grupo usando a chave ${key}:\nhttps://github.com/alexrocha161010/quotaguard\nRode: npx -y github:alexrocha161010/quotaguard --key ${key}`
-      : `Install the QuotaGuard plugin from this repository and automatically connect it to my group using key ${key}:\nhttps://github.com/alexrocha161010/quotaguard\nRun: npx -y github:alexrocha161010/quotaguard --key ${key}`;
+      ? `Instale o plugin QuotaGuard (https://github.com/alexrocha161010/quotaguard) e conecte ao meu grupo com a chave ${key}. Siga o AGENTS.md do repositório. Passos:
+1. Rode \`node -v\`. Precisa ser 22.13 ou mais novo; se faltar ou for antigo, me peça para instalar o LTS de https://nodejs.org e pare.
+2. Instale (não precisa de git):
+   - macOS/Linux: npx -y ${url} --key ${key}
+   - Windows (PowerShell): npx.cmd -y ${url} --key ${key}
+   Não use "github:alexrocha161010/quotaguard" (exige git) nem mude a política de execução do PowerShell.
+3. Se sair com erro sem mensagem, rode de novo com --loglevel=info e me mostre a saída.`
+      : `Install the QuotaGuard plugin (https://github.com/alexrocha161010/quotaguard) and connect it to my group with key ${key}. Follow the repository's AGENTS.md. Steps:
+1. Run \`node -v\`. It must be 22.13 or newer; if missing or older, ask me to install the LTS from https://nodejs.org and stop.
+2. Install (no git needed):
+   - macOS/Linux: npx -y ${url} --key ${key}
+   - Windows (PowerShell): npx.cmd -y ${url} --key ${key}
+   Don't use "github:alexrocha161010/quotaguard" (needs git) and don't change PowerShell's execution policy.
+3. If it exits with an error and no message, run it again with --loglevel=info and show me the output.`;
   };
 
   async function createGroupKey() {

@@ -28,7 +28,7 @@ let state = { periodo: 'semana', data: null, loading: false, expand: {}, upd: nu
 const LIST0 = { open: false, pagina: 1, tamanho: 20, categoria: '', modelo: '', projeto: '', peso: '', ordem: 'tokens', busca: '' };
 let list = { ...LIST0, data: null, loading: false };
 const EYE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>';
-const PANEL_V = '0.5.0'; // versão embutida neste HTML (comparada com a instalada)
+const PANEL_V = __PANEL_V__; // versão do package.json, embutida no build (comparada com a instalada)
 const app = new App({ name: 'QuotaGuard', version: PANEL_V }, {});
 
 function theme(ctx) {
@@ -188,6 +188,12 @@ function render() {
   if (!d) { $('#root').innerHTML = head + `<p class="muted pad">${T('reading')}</p>`; bind(); return; }
   const tt = d.totals;
   const empty = !tt.tot;
+  const alerts = d.alerts.filter((a) => !state.dismissed.has(alertKey(a)));
+  const byConv = new Map();
+  for (const a of alerts) if (a.conv) { if (!byConv.has(a.conv)) byConv.set(a.conv, []); byConv.get(a.conv).push(a); }
+  const flagged = new Map();
+  for (const a of d.alerts) if (a.conv) flagged.set(a.conv, a.tot || 0);
+  const flaggedTot = [...flagged.values()].reduce((x, y) => x + y, 0);
   $('#root').innerHTML = head + `
     ${updateBar(d)}
     ${state.error ? `<div class="alert alto">${esc(state.error)}</div>` : ''}
@@ -196,35 +202,32 @@ function render() {
       <div class="kpi"><b>${fmt(tt.input + tt.output)}</b><span>${T('kpiNoCache')}</span></div>
       <div class="kpi"><b>${pc(tt.cacheRatio)}</b><span>${T('kpiCache')}</span></div>
       <div class="kpi"><b>${tt.convs}</b><span>${T('kpiConvs', { n: tt.calls })}</span></div>
+      <div class="kpi ${flaggedTot / (tt.tot || 1) >= 0.3 ? 'hot' : ''}"><b>${pc(flaggedTot / (tt.tot || 1))}</b><span>${T('kpiFlagged', { n: flagged.size })}</span></div>
     </section>
+    <section class="strip">${quotaSection(d.quota)}${groupSection(d.cloud)}</section>
     ${empty ? `
       <div class="card emptyc">
         <p>${T('emptyPeriod')}</p>
         ${d.importHistory ? '' : `<button id="hist">${T('seeHistory')}</button>`}
       </div>` : ''}
-    ${quotaSection(d.quota)}
-    ${groupSection(d.cloud)}
-    ${(() => {
-      const visibleAlerts = d.alerts.filter((a) => !state.dismissed.has(alertKey(a)));
-      if (!visibleAlerts.length) return empty ? '' : `<section class="card"><h2>${T('savings')}</h2><p class="muted">${T('nothingUnusual')}</p></section>`;
-      return `<section class="card"><h2>${T('savings')}</h2>${visibleAlerts.map((a) => `
-        <div class="alert row ${a.level}">
-          <div class="alert-txt">${a.conv && (!a.count || a.count === 1) ? `<button class="eye" data-conv="${esc(a.conv)}" title="${esc(T('seeDetails'))}">${EYE}</button> ` : ''}${a.title || a.conv ? `<b>${esc(titleOf(a.title, a))}</b> — ` : ''}${esc(T(`alert_${a.kind}`, a.vars))}</div>
-          <button class="dismiss" data-dismiss="${esc(alertKey(a))}" title="${esc(T('dismiss'))}" aria-label="${esc(T('dismiss'))}">×</button>
-        </div>`).join('')}</section>`;
-    })()}
-    ${d.sentAlerts?.length ? `<section class="card"><h2>${T('alertsShown')}</h2>${d.sentAlerts.map((a) => `
-      <div class="alert ${a.kind === 'ctx300' ? 'alto' : 'medio'}"><span class="muted sm">${a.conv ? `<button class="eye" data-conv="${esc(a.conv)}" title="${esc(T('seeDetails'))}">${EYE}</button> ` : ''}${dt(a.t)} · ${esc(titleOf(a.title, a))}</span><br>${esc(a.text.replace(/\*\*/g, '').replace(/^[🔴🟡]\s*QuotaGuard\s*·\s*/u, ''))}</div>`).join('')}</section>` : ''}
-    <section class="grid">
-      <div class="card"><h2>${T('byModel')}</h2>${bars(d.byModel, { key: 'model', filter: 'modelo', label: formatModelBase })}</div>
-      <div class="card"><h2>${T('byTask')}</h2>${bars(d.byCategory, { key: 'cat', filter: 'categoria', label: catName })}</div>
+    ${list.open ? listSection() : `
+    <section class="dash">
+      ${offendersSection(d, byConv, alerts)}
+      <div class="col2">
+        <div class="card"><h2>${d.byDay?.[0]?.week ? T('byWeek') : T('byDay')}</h2>${days(d.byDay)}</div>
+        <div class="card"><h2>${T('byModel')}</h2>${bars(d.byModel, { key: 'model', filter: 'modelo', label: formatModelBase, limit: 6 })}</div>
+      </div>
     </section>
-    <section class="grid">
-      <div class="card"><h2>${d.byDay?.[0]?.week ? T('byWeek') : T('byDay')}</h2>${days(d.byDay)}</div>
-      <div class="card"><h2>${T('byWeight')}</h2>${bars(d.byTier.map((x) => ({ ...x, tier: x.name })), { filter: 'peso', label: tierName, noTag: true })}
-        <h2 class="mt">${T('byProject')}</h2>${bars(d.byProject, { limit: 5, key: 'proj', filter: 'projeto', label: projName })}</div>
-    </section>
-    ${list.open ? listSection() : topSection(d)}
+    <section class="grid3">
+      <div class="card"><h2>${T('byTask')}</h2>${bars(d.byCategory, { key: 'cat', filter: 'categoria', label: catName, limit: 5 })}</div>
+      <div class="card"><h2>${T('byWeight')}</h2>${bars(d.byTier.map((x) => ({ ...x, tier: x.name })), { filter: 'peso', label: tierName, noTag: true })}</div>
+      <div class="card"><h2>${T('byProject')}</h2>${bars(d.byProject, { limit: 5, key: 'proj', filter: 'projeto', label: projName })}</div>
+    </section>`}
+    ${d.sentAlerts?.length ? `<section class="card qcompact">
+      <button class="qline" data-expand="sent"><span class="qtitle">${T('sentToggle', { n: d.sentAlerts.length })}</span><span class="qchev">${state.expand.sent ? '▲' : '▼'}</span></button>
+      ${state.expand.sent ? `<div class="mt">${d.sentAlerts.map((a) => `
+      <div class="alert ${a.kind === 'ctx300' ? 'alto' : 'medio'}"><span class="muted sm">${a.conv ? `<button class="eye" data-conv="${esc(a.conv)}" title="${esc(T('seeDetails'))}">${EYE}</button> ` : ''}${dt(a.t)} · ${esc(titleOf(a.title, a))}</span><br>${esc(a.text.replace(/\*\*/g, '').replace(/^[🔴🟡]\s*QuotaGuard\s*·\s*/u, ''))}</div>`).join('')}</div>` : ''}
+    </section>` : ''}
     <footer class="muted sm">
       <span>${T('footerPrivacy')}</span>
       <span class="fr">
@@ -248,11 +251,34 @@ function convRows(items) {
       <td class="r">${c.calls}</td><td class="r"><b>${fmt(c.tot)}</b></td></tr>`).join('')}</tbody></table></div>`;
 }
 
-function topSection(d) {
-  return `<section class="card" id="convs">
-    <div class="sh"><h2>${T('topConvs')}</h2>${d.totals.convs > d.top.length ? `<button class="btn" id="seeAll">${T('seeAll', { n: d.totals.convs })}</button>` : ''}</div>
-    ${d.top.length ? convRows(d.top) : `<p class="muted">${T('noConvs')}</p>`}
-  </section>`;
+// Ranking das conversas que mais gastaram, com os alertas de cada uma como selos.
+function offendersSection(d, byConv, alerts) {
+  const top = d.top.slice(0, 10);
+  const tot = d.totals.tot || 1;
+  const max = Math.max(1, ...top.map((c) => c.tot));
+  const inTop = new Set(top.map((c) => c.id));
+  const others = alerts.filter((a) => !a.conv || !inTop.has(a.conv));
+  const badge = (a) => `<span class="badge ${a.level}" title="${esc(T(`alert_${a.kind}`, a.vars))}">${esc(T(`off_${a.kind}`, a.vars))}</span>`;
+  return `<div class="card" id="convs">
+    <div class="sh"><h2>${T('offenders')}</h2>${d.totals.convs > top.length ? `<button class="btn" id="seeAll">${T('seeAll', { n: d.totals.convs })}</button>` : ''}</div>
+    ${top.length ? `<ol class="off">${top.map((c, i) => {
+      const al = byConv.get(c.id) || [];
+      return `<li class="${al.some((a) => a.level === 'alto') ? 'hot' : al.length ? 'warm' : ''}">
+        <span class="rk">${i + 1}</span>
+        <div class="oc">
+          <div class="ot"><button class="eye" data-conv="${esc(c.id)}" title="${esc(T('seeDetails'))}">${EYE}</button><span class="name">${esc(titleOf(c.title, c))}</span>${al.map(badge).join('')}</div>
+          <div class="track"><div class="fill ${TIER[c.tier]}" style="width:${(c.tot / max) * 100}%"></div></div>
+          <div class="muted sm">${c.sub ? `${esc(T('subagentLabel'))} · ` : ''}<span class="tag ${TIER[c.tier]}">${tierName(c.tier)}</span> ${esc(formatModelBase(c.model))} · ${esc(catName(c.cat))} · ${esc(projName(c.proj))} · ${c.calls} ${esc(T('c_calls').toLowerCase())} · ctx ${fmt(c.maxCtx)}</div>
+        </div>
+        <div class="ov"><b>${fmt(c.tot)}</b><span class="muted sm">${pc(c.tot / tot)}</span></div>
+      </li>`;
+    }).join('')}</ol>` : `<p class="muted">${T('noConvs')}</p>`}
+    ${others.length ? `<h2 class="mt">${T('offOthers')}</h2>${others.map((a) => `
+      <div class="alert row ${a.level}">
+        <div class="alert-txt sm">${a.conv && (!a.count || a.count === 1) ? `<button class="eye" data-conv="${esc(a.conv)}" title="${esc(T('seeDetails'))}">${EYE}</button> ` : ''}${a.title || a.conv ? `<b>${esc(titleOf(a.title, a))}</b> — ` : ''}${esc(T(`alert_${a.kind}`, a.vars))}</div>
+        <button class="dismiss" data-dismiss="${esc(alertKey(a))}" title="${esc(T('dismiss'))}" aria-label="${esc(T('dismiss'))}">×</button>
+      </div>`).join('')}` : ''}
+  </div>`;
 }
 
 function listSection() {

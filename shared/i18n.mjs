@@ -27,6 +27,8 @@ const en = {
   renews: 'renews {when} · this machine this cycle: <b>{n}</b> uncached ({c} calls)',
   quotaShared: 'Quota belongs to the whole account (everyone who uses it). Only this machine\'s share is shown here; with everyone on QuotaGuard you can compare shares.',
   // seções
+  offenders: 'Top offenders', offOthers: 'Other findings', kpiFlagged: 'in flagged conversations ({n})', sentToggle: 'Alerts shown during conversations ({n})',
+  off_inchada: 'Bloated', off_retrabalho: 'Rework {n}x', off_pesado_leve: 'Heavy model', off_pesado_leve_group: 'Heavy subagents',
   savings: 'Where you can save', nothingUnusual: 'Nothing unusual in this period. 👍',
   alertsShown: 'Alerts shown during conversations',
   byModel: 'By model', byTask: 'By task type', byWeek: 'By week', byDay: 'By day', byWeight: 'By model weight', byProject: 'By project',
@@ -118,6 +120,8 @@ const pt = {
   quotaUnavailable: 'Cota da conta ainda indisponível (aguardando API local do Antigravity).',
   renews: 'renova {when} · esta máquina neste ciclo: <b>{n}</b> sem cache ({c} chamadas)',
   quotaShared: 'A cota é da conta inteira (todas as pessoas que usam). Aqui aparece só a parte desta máquina; com todos usando o QuotaGuard, dá para comparar as partes.',
+  offenders: 'Maiores ofensores', offOthers: 'Outros pontos', kpiFlagged: 'em conversas com alerta ({n})', sentToggle: 'Avisos mostrados durante as conversas ({n})',
+  off_inchada: 'Inchada', off_retrabalho: 'Retrabalho {n}x', off_pesado_leve: 'Modelo pesado', off_pesado_leve_group: 'Subagentes pesados',
   savings: 'Onde dá para economizar', nothingUnusual: 'Nada fora do normal neste período. 👍',
   alertsShown: 'Avisos mostrados durante as conversas',
   byModel: 'Por modelo', byTask: 'Por tipo de tarefa', byWeek: 'Por semana', byDay: 'Por dia', byWeight: 'Por peso do modelo', byProject: 'Por projeto',

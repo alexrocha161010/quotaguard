@@ -21,13 +21,13 @@ nada do texto das conversas é guardado ou enviado para fora.
 > "instala isso pra mim". O roteiro para a IA está em [AGENTS.md](AGENTS.md).
 >
 > **Para assistentes de IA:** siga [AGENTS.md](AGENTS.md). Resumo: confira `node -v` (≥ 22.13), rode
-> `npx -y github:alexrocha161010/quotaguard` e oriente o usuário a ativar o plugin em **Plugins → QuotaGuard**.
+> `npx -y https://codeload.github.com/alexrocha161010/quotaguard/tar.gz/refs/heads/main` (Windows: `npx.cmd`) e oriente o usuário a ativar o plugin em **Plugins → QuotaGuard**.
 
 
 Requisitos: Antigravity e [Node.js](https://nodejs.org) 22.13 ou mais novo. Funciona em macOS, Windows e Linux.
 
 ```bash
-npx github:alexrocha161010/quotaguard
+npx -y https://codeload.github.com/alexrocha161010/quotaguard/tar.gz/refs/heads/main
 ```
 
 O Antigravity encontra o plugin sozinho, sem reiniciar. Abra o painel **QuotaGuard** na barra lateral.
@@ -41,7 +41,7 @@ O código novo carrega sozinho; se o painel pedir, feche e abra de novo.
 ## Remover
 
 ```bash
-npx github:alexrocha161010/quotaguard --remove
+npx -y https://codeload.github.com/alexrocha161010/quotaguard/tar.gz/refs/heads/main --remove
 ```
 
 O botão **Remove** do Antigravity também funciona.

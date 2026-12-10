@@ -2,7 +2,9 @@
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
+const pkg = JSON.parse(readFileSync('package.json', 'utf-8'));
 const out = await build({
+  define: { __PANEL_V__: JSON.stringify(pkg.version) },
   entryPoints: ['app/main.js'], bundle: true, format: 'esm', minify: true,
   target: 'es2022', write: false, platform: 'browser',
 });

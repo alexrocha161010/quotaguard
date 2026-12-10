@@ -121,6 +121,30 @@
   .cldot { width: 9px; height: 9px; border-radius: 50%; background: var(--leve); box-shadow: 0 0 0 3px rgba(46,157,91,.2); flex: none; }
   .cldot.warn { background: var(--pesado); box-shadow: 0 0 0 3px rgba(224,120,42,.2); }
   footer label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .kpi.hot b { color: #d93c3c; }
+  .strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 10px; margin-bottom: 10px; }
+  .strip .card { margin-bottom: 0; }
+  .dash { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 10px; margin-bottom: 10px; align-items: start; }
+  .dash .card, .grid3 .card { margin-bottom: 0; }
+  .col2 { display: flex; flex-direction: column; gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 10px; }
+  @media (max-width: 760px) { .dash { grid-template-columns: 1fr; } }
+  ol.off { list-style: none; margin: 0; padding: 0; }
+  ol.off li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 6px; border-bottom: 1px solid var(--color-border-secondary, #eee); border-left: 3px solid transparent; }
+  ol.off li:last-child { border-bottom: 0; }
+  ol.off li.hot { border-left-color: #d93c3c; }
+  ol.off li.warm { border-left-color: var(--pesado); }
+  .rk { font-weight: 700; color: var(--color-text-secondary, #888); text-align: center; font-variant-numeric: tabular-nums; }
+  .oc { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .ot { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .ot .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .oc .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ov { text-align: right; display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+  .ov b { font-size: 15px; }
+  .badge { flex: none; font-size: 10.5px; padding: 1px 7px; border-radius: 8px; white-space: nowrap; border: 1px solid; cursor: help; }
+  .badge.alto { color: #d93c3c; border-color: rgba(217,60,60,.5); background: rgba(217,60,60,.1); }
+  .badge.medio { color: var(--pesado); border-color: rgba(224,120,42,.5); background: rgba(224,120,42,.1); }
+  .badge.baixo { color: var(--medio); border-color: rgba(59,125,221,.5); background: rgba(59,125,221,.1); }
 </style>
 </head>
 <body>
