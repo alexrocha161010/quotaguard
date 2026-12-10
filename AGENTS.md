@@ -30,7 +30,7 @@ It runs only on the user's machine, sends nothing out, and stores only numbers (
 
 ## Update
 
-The dashboard shows an **Update** button when a new version is out. Or run the command from step 2 again.
+The plugin updates itself: it checks for a new version every hour and installs it in the background (v0.5.5+). The dashboard also has an **Update** button, or run the command from step 2 again.
 No Antigravity restart needed.
 
 ## Uninstall

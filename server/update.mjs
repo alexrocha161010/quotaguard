@@ -1,6 +1,6 @@
 // QuotaGuard — atualização pelo painel.
 // Checa: lê só a lista pública de versões (tags) do GitHub (no máximo a cada 1 h; nada da máquina é enviado).
-// Aplica (só quando o usuário clica): baixa o pacote da versão, roda o install.mjs dele e
+// Aplica (sozinho, de hora em hora, via tools.mjs autoUpdate; ou pelo botão): baixa o pacote da versão, roda o install.mjs dele e
 // o código novo é recarregado sozinho. Clone git (modo dev) → git pull --ff-only.
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

@@ -1,6 +1,6 @@
 // QuotaGuard — ferramentas e regras. Este arquivo (e engine.mjs) é recarregado
 // sozinho quando muda no disco; não precisa reiniciar o Antigravity.
-import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -191,7 +191,33 @@ export async function createHandler({ DATA, engineUrl, version }) {
 
   // Envio para o grupo (QuotaVisor): o servidor chama a cada minuto; o módulo decide quando enviar.
   function cloudLog(m) { try { appendFileSync(join(DATA, 'cloud.log'), `${new Date().toISOString()} ${m}\n`); } catch {} }
-  const cloudTick = () => cloud.sync(engine, DATA, { log: cloudLog }).catch(() => {});
+  // Atualização automática: o servidor chama isto a cada minuto. A checagem de versão é de hora em hora
+  // (cache do update.mjs); havendo versão nova, instala sozinho. Falhou? tenta de novo em 6 h.
+  // Clone git (modo dev) não se atualiza sozinho. Desligar: QUOTAGUARD_NO_AUTOUPDATE=1.
+  let autoBusy = false;
+  async function autoUpdate() {
+    if (autoBusy || process.env.QUOTAGUARD_NO_AUTOUPDATE) return;
+    const s = upd.status(DATA, ROOT);
+    if (!s.available || s.dev) return;
+    const f = join(DATA, 'auto_update.json');
+    let a = {};
+    try { a = JSON.parse(readFileSync(f, 'utf-8')); } catch {}
+    if (a.v === s.latest && Date.now() - (a.t || 0) < 6 * 36e5) return;
+    autoBusy = true;
+    try {
+      writeFileSync(f, JSON.stringify({ v: s.latest, t: Date.now() }));
+      const r = await upd.apply(DATA, ROOT);
+      writeFileSync(f, JSON.stringify({ v: s.latest, t: Date.now(), ok: true, from: r.before, to: r.after }));
+      cloudLog(`atualização automática ${r.before} → ${r.after}`);
+    } catch (e) {
+      writeFileSync(f, JSON.stringify({ v: s.latest, t: Date.now(), ok: false, error: String(e?.message || e).slice(0, 200) }));
+      cloudLog(`atualização automática falhou: ${e?.message || e}`);
+    } finally { autoBusy = false; }
+  }
+  const cloudTick = () => Promise.all([
+    cloud.sync(engine, DATA, { log: cloudLog }).catch(() => {}),
+    autoUpdate().catch(() => {}),
+  ]);
 
   return { handle, engine, cloudTick };
 }
