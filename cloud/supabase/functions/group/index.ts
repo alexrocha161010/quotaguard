@@ -1,5 +1,5 @@
 // QuotaVisor — resumo do grupo para o painel do plugin (consumo e cota de cada membro).
-// Auth: `Authorization: Bearer qg_…|qvg_…`. Corpo: { email?, days? } (email = conta do Antigravity; obrigatório com qvg_).
+// Auth: `Authorization: Bearer qg_…|qvg_…`. Corpo: { email?, days?, since? } (email = conta do Antigravity; obrigatório com qvg_).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const TOKEN_RE = /^(?:qg|qvg)_[0-9a-f]{48}$/;
@@ -23,10 +23,12 @@ Deno.serve(async (req) => {
   let body: Record<string, unknown> = {};
   try { body = JSON.parse((await req.text()).slice(0, 4000) || "{}"); } catch { /* corpo vazio */ }
 
+  const since = typeof body.since === "string" && !Number.isNaN(Date.parse(body.since)) ? body.since : null;
   const { data, error } = await supabase.rpc("qg_group_summary", {
     p_token_hash: await sha256Hex(token),
     p_email: typeof body.email === "string" ? body.email : null,
-    p_days: Number(body.days) || null, // sem days = ciclo semanal atual
+    p_days: Number(body.days) || null, // sem days/since = ciclo semanal atual
+    p_since: since,
   });
   if (error) { console.error("qg_group_summary", error); return json({ ok: false, error: "server_error" }, 500); }
   if (!data?.ok) return json(data ?? { ok: false, error: "invalid_token" }, data?.error === "not_member" ? 403 : 401);

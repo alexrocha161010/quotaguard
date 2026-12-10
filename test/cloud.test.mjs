@@ -137,3 +137,32 @@ test('troca de conta: cada conta manda só o seu uso/cota; conta sem chave pausa
   assert.equal(cloud.status(data).connected, true);
   cloud.disconnect(data);
 });
+
+test('groupSummary: envia período correto e mantém cache separado por período', async () => {
+  const data = mkdtempSync(join(tmpdir(), 'qg-grp-'));
+  const okConn = fakeFetch(() => ({ status: 200, data: { ok: true } }));
+  await cloud.connect(KEY, { dataDir: data, fetchImpl: okConn });
+
+  const f = fakeFetch((n) => ({ status: 200, data: { ok: true, group: 'TESTE', members: [{ name: 'A', tokens: n * 100 }] } }));
+  const sinceHoje = new Date().toISOString();
+
+  const sem = await cloud.groupSummary(data, { fetchImpl: f, periodo: 'semana' });
+  assert.equal(sem.periodo, 'semana');
+  assert.equal(f.calls[0].body.days, undefined);
+  assert.equal(f.calls[0].body.since, undefined);
+
+  const hoje = await cloud.groupSummary(data, { fetchImpl: f, periodo: 'hoje', since: sinceHoje });
+  assert.equal(hoje.periodo, 'hoje');
+  assert.equal(f.calls[1].body.days, 1);
+  assert.equal(f.calls[1].body.since, sinceHoje);
+
+  const d30 = await cloud.groupSummary(data, { fetchImpl: f, periodo: '30d', since: iso(29 * 864e5) });
+  assert.equal(f.calls[2].body.days, 30);
+
+  // voltar para 'semana' dentro de 2 min usa cache sem novo fetch
+  const semCached = await cloud.groupSummary(data, { fetchImpl: f, periodo: 'semana' });
+  assert.equal(semCached.members[0].tokens, 100);
+  assert.equal(f.calls.length, 3);
+
+  cloud.disconnect(data);
+});

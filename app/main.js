@@ -374,10 +374,17 @@ function membersSection(g) {
   const tot = ms.reduce((s, m) => s + (m.tokens || 0), 0) || 1;
   const max = Math.max(1, ...ms.map((m) => m.tokens || 0));
   const when = (iso) => new Date(iso).toLocaleString(LOC(), { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const range = g.resets_at
+    ? T('gm_cycle', { from: when(g.since), to: when(g.resets_at) })
+    : (g.periodo === 'hoje' || (g.periodo === 'tudo' && !g.days)) && g.since
+      ? T('gm_since', { from: when(g.since) })
+      : g.days === 1
+        ? T('gm_24h')
+        : T('gm_days', { n: g.days || 7 });
   const qp = (v, lbl) => v == null ? '' : `<span class="qp ${v <= 10 ? 'crit' : v <= 25 ? 'warn' : ''}">${lbl} <b>${Math.round(v)}%</b></span>`;
   return `<section class="card">
     <div class="sh"><h2>${T('gm_title', { g: g.group || '' })}</h2>
-      <span class="muted sm">${g.resets_at ? esc(T('gm_cycle', { from: when(g.since), to: when(g.resets_at) })) : esc(T('gm_days', { n: g.days || 7 }))}</span></div>
+      <span class="muted sm">${esc(range)}</span></div>
     ${ms.length ? `<ol class="off">${ms.map((m, i) => `
       <li class="${m.me ? 'me' : ''}">
         <span class="rk">${i + 1}</span>

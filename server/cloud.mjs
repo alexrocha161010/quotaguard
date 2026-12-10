@@ -187,6 +187,7 @@ export async function connect(token, { dataDir, email, name, fetchImpl } = {}) {
   c.machine_id = machine_id;
   c.links[k] = { token, connected_at: new Date().toISOString(), full_sent: false, revoked: false, last_error: null, last_ok: null, quota_sent: null };
   writeConfig(c);
+  groupCache.clear();
   return { ok: true };
 }
 
@@ -198,6 +199,7 @@ export function disconnect(dataDir) {
   else if (c.links['']) delete c.links[''];
   else if (!acc) c.links = {};
   writeConfig(c);
+  groupCache.clear();
   return { ok: true };
 }
 
@@ -260,6 +262,7 @@ export async function sync(engine, dataDir, { force = false, fetchImpl, log = ()
         patchLink(email, { full_sent: true, last_ok: new Date().toISOString(), last_error: null, ...(quota.length ? { quota_sent: q.t } : {}) });
         out.rows += sent; out.quota += quota.length;
       }
+      if (out.rows > 0 || out.quota > 0) groupCache.clear();
       fails = 0; nextTry = Date.now() + EVERY_MS;
       return out;
     } catch (e) {
@@ -276,25 +279,45 @@ export async function sync(engine, dataDir, { force = false, fetchImpl, log = ()
 
 // ------------------------------------------------------------------ grupo (leitura)
 
-// Consumo e cota de cada membro do grupo da conta ativa (para o painel). Cache de 2 min.
-let groupCache = { at: 0, key: '', data: null };
-export async function groupSummary(dataDir, { force = false, fetchImpl = fetch } = {}) {
+// Consumo e cota de cada membro do grupo da conta ativa (para o painel). Cache de 2 min por período.
+const groupCache = new Map();
+function periodDays(periodo, since) {
+  if (!periodo || periodo === 'semana') return null;
+  if (periodo === 'hoje') return 1;
+  if (periodo === '7d') return 7;
+  if (periodo === '30d') return 30;
+  if (periodo === 'mes' && since) return Math.max(1, Math.ceil((Date.now() - Date.parse(since)) / 86400e3));
+  if (periodo === 'tudo') return 90;
+  return null;
+}
+
+export async function groupSummary(dataDir, { force = false, fetchImpl = fetch, periodo = 'semana', since = '' } = {}) {
   const c = readConfig();
   const acc = curEmail(dataDir);
   const k = acc && c.links[acc] ? acc : (c.links[''] ? '' : null);
   const l = k == null ? null : c.links[k];
   if (!l?.token || l.revoked) return null;
-  const ck = `${k}|${l.token.slice(0, 12)}`;
-  if (!force && groupCache.key === ck && Date.now() - groupCache.at < 120_000) return groupCache.data;
+  const days = periodDays(periodo, since);
+  const wantSince = periodo && periodo !== 'semana' ? (since || null) : null;
+  const ck = `${k}|${l.token.slice(0, 12)}|${periodo || 'semana'}|${wantSince || ''}`;
+  const hit = groupCache.get(ck);
+  if (!force && hit && Date.now() - hit.at < 120_000) return hit.data;
+  const body = {
+    ...(k ? { email: k } : {}),
+    ...(days != null ? { days } : {}),
+    ...(wantSince ? { since: wantSince } : {}),
+  };
+  let entry;
   try {
     const r = await fetchImpl(GROUP_URL, {
       method: 'POST',
       headers: { Authorization: `Bearer ${l.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(k ? { email: k } : {}),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(10_000),
     });
     const data = await r.json().catch(() => null);
-    groupCache = { at: Date.now(), key: ck, data: data?.ok ? data : { ok: false, error: data?.error || `HTTP ${r.status}` } };
-  } catch { groupCache = { at: Date.now(), key: ck, data: { ok: false, error: 'offline' } }; }
-  return groupCache.data;
+    entry = { at: Date.now(), data: data?.ok ? { ...data, periodo } : { ok: false, error: data?.error || `HTTP ${r.status}` } };
+  } catch { entry = { at: Date.now(), data: { ok: false, error: 'offline' } }; }
+  groupCache.set(ck, entry);
+  return entry.data;
 }

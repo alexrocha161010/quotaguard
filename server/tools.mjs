@@ -110,7 +110,7 @@ export async function createHandler({ DATA, engineUrl, version }) {
     r.lang = langOf();
     r.update = upd.status(DATA, ROOT);
     r.cloud = cloud.status(DATA);
-    r.group = r.cloud.connected ? await cloud.groupSummary(DATA).catch(() => null) : null;
+    r.group = r.cloud.connected ? await cloud.groupSummary(DATA, { periodo, since: r.from }).catch(() => null) : null;
     return r;
   }
 
