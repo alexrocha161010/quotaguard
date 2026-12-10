@@ -413,3 +413,6 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 
 [functions.ingest]
 verify_jwt = false
+
+[functions.group]
+verify_jwt = false

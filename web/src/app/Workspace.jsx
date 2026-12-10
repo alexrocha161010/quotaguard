@@ -162,6 +162,11 @@ function Overview({ ws, members, used, free, isAdmin, onInvite }) {
 
 // ------------------------------------------------------------------ uso & cota (QuotaGuard)
 
+const fmtWhen = (iso) => new Date(iso).toLocaleString(locale(), { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const timeLeft = (iso) => {
+  const h = Math.max(0, (Date.parse(iso) - Date.now()) / 36e5);
+  return h >= 24 ? `${Math.floor(h / 24)}d ${Math.round(h % 24)}h` : `${Math.round(h)}h`;
+};
 const fmtTok = (n) => {
   const v = Number(n) || 0;
   if (v >= 1e9) return (v / 1e9).toFixed(1) + 'B';
@@ -173,7 +178,9 @@ const fmtTok = (n) => {
 const quotaTone = (pct) => (pct > 40 ? 'ok' : pct > 15 ? 'warn' : 'bad');
 
 function Usage({ ws, members, me, isAdmin }) {
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState('cycle'); // 'cycle' = desde a última renovação semanal da cota
+  const [cycle, setCycle] = useState(null);  // { since, reset }
+  const [groupKey, setGroupKey] = useState('');
   const [usage, setUsage] = useState([]);
   const [quotas, setQuotas] = useState([]);
   const [tokens, setTokens] = useState([]);
@@ -195,9 +202,21 @@ function Usage({ ws, members, me, isAdmin }) {
     setLoading(true);
     setError('');
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    const [uRes, qRes, tRes, gtRes] = await Promise.all([
-      supabase.rpc('qv_usage_daily', { p_workspace_id: ws.id, p_days: days, p_tz: tz }),
-      supabase.rpc('qv_quota_latest', { p_workspace_id: ws.id }),
+    const qRes = await supabase.rpc('qv_quota_latest', { p_workspace_id: ws.id });
+    // Ciclo semanal: renovação semanal futura mais citada pelos membros (a família divide a mesma).
+    const votes = new Map();
+    for (const q of qRes.data || []) {
+      if (q.window_kind !== 'weekly' || !q.resets_at || Date.parse(q.resets_at) <= Date.now()) continue;
+      const k = new Date(Math.round(Date.parse(q.resets_at) / 6e4) * 6e4).toISOString();
+      votes.set(k, (votes.get(k) || 0) + 1);
+    }
+    const reset = [...votes.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || null;
+    const since = reset ? new Date(Date.parse(reset) - 7 * 864e5).toISOString() : new Date(Date.now() - 7 * 864e5).toISOString();
+    setCycle({ since, reset });
+    const [uRes, tRes, gtRes, gkRes] = await Promise.all([
+      days === 'cycle'
+        ? supabase.rpc('qv_usage_since', { p_workspace_id: ws.id, p_since: since, p_tz: tz })
+        : supabase.rpc('qv_usage_daily', { p_workspace_id: ws.id, p_days: days, p_tz: tz }),
       memberIds.length
         ? supabase.from('member_tokens')
             .select('id, member_id, label, token_prefix, created_at, last_used_at, revoked_at')
@@ -210,6 +229,7 @@ function Usage({ ws, members, me, isAdmin }) {
             .eq('workspace_id', ws.id)
             .order('created_at', { ascending: false })
         : Promise.resolve({ data: [], error: null }),
+      isAdmin ? supabase.rpc('qv_get_group_token', { p_workspace_id: ws.id }) : Promise.resolve({ data: null, error: null }),
     ]);
     setLoading(false);
     const err = uRes.error || qRes.error || tRes.error || gtRes.error;
@@ -218,6 +238,7 @@ function Usage({ ws, members, me, isAdmin }) {
     setQuotas(qRes.data || []);
     setTokens(tRes.data || []);
     setGroupTokens(gtRes.data || []);
+    setGroupKey(gkRes.data || '');
   }, [ws.id, days, memberIds, isAdmin]);
 
   useEffect(() => { load(); }, [load]);
@@ -306,7 +327,8 @@ function Usage({ ws, members, me, isAdmin }) {
     await load();
   }
 
-  const groupPrompt = useMemo(() => buildGroupPrompt(newGroupKey), [newGroupKey]);
+  const shownGroupKey = newGroupKey || groupKey;
+  const groupPrompt = useMemo(() => buildGroupPrompt(shownGroupKey), [shownGroupKey]);
 
   const maxMemberTok = stats.memberRows[0]?.[1].total || 1;
   const maxModelTok = stats.modelRows[0]?.[1] || 1;
@@ -339,12 +361,19 @@ function Usage({ ws, members, me, isAdmin }) {
     <div className="stack">
       <div className="toolbar">
         <div className="month-nav">
-          {[7, 30, 90].map((d) => (
+          {['cycle', 7, 30, 90].map((d) => (
             <button key={d} type="button" className={'btn btn-sm ' + (days === d ? 'btn-primary' : 'btn-ghost')} onClick={() => setDays(d)}>
-              {t('us_days', { d })}
+              {d === 'cycle' ? t('us_cycle') : t('us_days', { d })}
             </button>
           ))}
         </div>
+        {days === 'cycle' && cycle && (
+          <span className="muted small">
+            {cycle.reset
+              ? t('us_cycle_range', { from: fmtWhen(cycle.since), to: fmtWhen(cycle.reset), left: timeLeft(cycle.reset) })
+              : t('us_cycle_unknown')}
+          </span>
+        )}
         <button type="button" className="btn btn-sm btn-ghost" onClick={load} disabled={loading}>
           <Icon name="refresh" size={15} />{t('us_refresh')}
         </button>
@@ -446,30 +475,26 @@ function Usage({ ws, members, me, isAdmin }) {
               <h3>{t('us_group_key_title')}</h3>
               <p className="muted small">{t('us_group_key_hint')}</p>
             </div>
-            <button type="button" className="btn btn-primary" onClick={createGroupKey} disabled={busyGroupKey}>
-              <Icon name="sparkle" size={16} />{t('us_group_key_create')}
-            </button>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {shownGroupKey && <CopyButton text={groupPrompt} label={t('us_group_prompt_copy')} className="btn btn-primary" />}
+              <button type="button" className={'btn ' + (shownGroupKey ? 'btn-ghost' : 'btn-primary')} onClick={createGroupKey} disabled={busyGroupKey}>
+                <Icon name="sparkle" size={16} />{shownGroupKey ? t('us_group_key_new') : t('us_group_key_create')}
+              </button>
+            </div>
           </div>
 
           <ErrorBox error={groupKeyErr} />
 
-          {newGroupKey && (
+          {shownGroupKey ? (
             <div className="stack">
-              <small className="muted">
-                {t('us_group_key_prompt_once')}{' '}
-                {groupCopied && <span className="saved"><Icon name="check" size={14} />{t('copied')}</span>}
-              </small>
+              {groupCopied && <small className="saved"><Icon name="check" size={14} />{t('copied')}</small>}
               <div className="keybox big">
                 <code style={{ whiteSpace: 'pre-wrap' }}>{groupPrompt}</code>
-                <CopyButton text={groupPrompt} className="btn btn-sm btn-primary" />
-              </div>
-              <small className="muted">{t('us_group_key_raw')}</small>
-              <div className="keybox">
-                <code>{newGroupKey}</code>
-                <CopyButton text={newGroupKey} className="btn btn-sm btn-primary" />
               </div>
             </div>
-          )}
+          ) : groupTokens.some((tk) => !tk.revoked_at) ? (
+            <small className="muted">{t('us_group_key_old')}</small>
+          ) : null}
 
           {groupTokens.length > 0 && (
             <div className="keys">

@@ -10,6 +10,7 @@ import { categoryOf, groupOf, readQuota } from './engine.mjs';
 
 export const INGEST_URL = process.env.QUOTAVISOR_INGEST_URL || 'https://htksfxaqzsbwkbaklprf.supabase.co/functions/v1/ingest';
 export const APP_URL = 'https://quotavisor.pages.dev/app/';
+export const GROUP_URL = process.env.QUOTAVISOR_GROUP_URL || INGEST_URL.replace(/\/ingest$/, '/group');
 export const TOKEN_RE = /^(?:qg|qvg)_[0-9a-f]{48}$/;
 const MAX_ROWS = 1500;           // limite do servidor: 2000 linhas por envio
 const FULL_DAYS = 35;            // 1º envio: histórico que o servidor aceita
@@ -271,4 +272,29 @@ export async function sync(engine, dataDir, { force = false, fetchImpl, log = ()
     } finally { running = null; }
   })();
   return running;
+}
+
+// ------------------------------------------------------------------ grupo (leitura)
+
+// Consumo e cota de cada membro do grupo da conta ativa (para o painel). Cache de 2 min.
+let groupCache = { at: 0, key: '', data: null };
+export async function groupSummary(dataDir, { force = false, fetchImpl = fetch } = {}) {
+  const c = readConfig();
+  const acc = curEmail(dataDir);
+  const k = acc && c.links[acc] ? acc : (c.links[''] ? '' : null);
+  const l = k == null ? null : c.links[k];
+  if (!l?.token || l.revoked) return null;
+  const ck = `${k}|${l.token.slice(0, 12)}`;
+  if (!force && groupCache.key === ck && Date.now() - groupCache.at < 120_000) return groupCache.data;
+  try {
+    const r = await fetchImpl(GROUP_URL, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${l.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(k ? { email: k } : {}),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const data = await r.json().catch(() => null);
+    groupCache = { at: Date.now(), key: ck, data: data?.ok ? data : { ok: false, error: data?.error || `HTTP ${r.status}` } };
+  } catch { groupCache = { at: Date.now(), key: ck, data: { ok: false, error: 'offline' } }; }
+  return groupCache.data;
 }

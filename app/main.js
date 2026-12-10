@@ -205,6 +205,7 @@ function render() {
       <div class="kpi ${flaggedTot / (tt.tot || 1) >= 0.3 ? 'hot' : ''}"><b>${pc(flaggedTot / (tt.tot || 1))}</b><span>${T('kpiFlagged', { n: flagged.size })}</span></div>
     </section>
     <section class="strip">${quotaSection(d.quota)}${groupSection(d.cloud)}</section>
+    ${membersSection(d.group)}
     ${empty ? `
       <div class="card emptyc">
         <p>${T('emptyPeriod')}</p>
@@ -364,6 +365,31 @@ const ago = (iso) => {
   const rel = s < 60 ? rtf.format(0, 'second') : s < 3600 ? rtf.format(-Math.round(s / 60), 'minute') : s < 86400 ? rtf.format(-Math.round(s / 3600), 'hour') : rtf.format(-Math.round(s / 86400), 'day');
   return T('cl_sent', { t: rel });
 };
+
+// Consumo dos membros do grupo (ciclo semanal da cota), vindo do QuotaVisor.
+function membersSection(g) {
+  if (!g) return '';
+  if (!g.ok) return g.error === 'offline' ? '' : `<section class="card qcompact"><span class="muted sm">${esc(T('gm_err', { e: g.error }))}</span></section>`;
+  const ms = g.members || [];
+  const tot = ms.reduce((s, m) => s + (m.tokens || 0), 0) || 1;
+  const max = Math.max(1, ...ms.map((m) => m.tokens || 0));
+  const when = (iso) => new Date(iso).toLocaleString(LOC(), { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const qp = (v, lbl) => v == null ? '' : `<span class="qp ${v <= 10 ? 'crit' : v <= 25 ? 'warn' : ''}">${lbl} <b>${Math.round(v)}%</b></span>`;
+  return `<section class="card">
+    <div class="sh"><h2>${T('gm_title', { g: g.group || '' })}</h2>
+      <span class="muted sm">${g.resets_at ? esc(T('gm_cycle', { from: when(g.since), to: when(g.resets_at) })) : esc(T('gm_days', { n: g.days || 7 }))}</span></div>
+    ${ms.length ? `<ol class="off">${ms.map((m, i) => `
+      <li class="${m.me ? 'me' : ''}">
+        <span class="rk">${i + 1}</span>
+        <div class="oc">
+          <div class="ot"><span class="name">${esc(m.name)}</span>${m.me ? `<span class="badge baixo">${T('gm_you')}</span>` : ''}${qp(m.weekly, T('pill_weekly'))}${qp(m.h5, T('pill_5h'))}</div>
+          <div class="track"><div class="fill" style="width:${((m.tokens || 0) / max) * 100}%"></div></div>
+          <div class="muted sm">${m.calls || 0} ${esc(T('c_calls').toLowerCase())}${m.last ? ` · ${esc(T('gm_last', { d: dt(m.last) }))}` : ''}</div>
+        </div>
+        <div class="ov"><b>${fmt(m.tokens || 0)}</b><span class="muted sm">${pc((m.tokens || 0) / tot)}</span></div>
+      </li>`).join('')}</ol>` : `<p class="muted">${T('noData')}</p>`}
+  </section>`;
+}
 
 // Card "Conectar a um grupo" (QuotaVisor). Fechado por padrão até a pessoa conectar.
 function groupSection(c) {

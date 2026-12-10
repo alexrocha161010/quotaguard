@@ -29,6 +29,7 @@ const en = {
   // seções
   cl_others: '+{n} other account(s) linked', cl_pausedTag: 'sending paused',
   cl_paused: 'You are now using {email}, which is not linked to a group. Nothing from this account is sent, so families don\'t get mixed up ({n} other account(s) of this machine keep their own group). Paste this account\'s group key to link it.',
+  gm_title: 'Group members · {g}', gm_cycle: 'weekly cycle {from} → {to}', gm_days: 'last {n} days', gm_you: 'you', gm_last: 'last use {d}', gm_err: 'Could not read the group ({e}).',
   offenders: 'Top offenders', offOthers: 'Other findings', kpiFlagged: 'in flagged conversations ({n})', sentToggle: 'Alerts shown during conversations ({n})',
   off_inchada: 'Bloated', off_retrabalho: 'Rework {n}x', off_pesado_leve: 'Heavy model', off_pesado_leve_group: 'Heavy subagents',
   savings: 'Where you can save', nothingUnusual: 'Nothing unusual in this period. 👍',
@@ -124,6 +125,7 @@ const pt = {
   quotaShared: 'A cota é da conta inteira (todas as pessoas que usam). Aqui aparece só a parte desta máquina; com todos usando o QuotaGuard, dá para comparar as partes.',
   cl_others: '+{n} outra(s) conta(s) ligada(s)', cl_pausedTag: 'envio pausado',
   cl_paused: 'Você está usando a conta {email}, que não está ligada a um grupo. Nada desta conta é enviado, para não misturar famílias ({n} outra(s) conta(s) desta máquina seguem no grupo delas). Cole a chave do grupo desta conta para ligá-la.',
+  gm_title: 'Membros do grupo · {g}', gm_cycle: 'ciclo semanal {from} → {to}', gm_days: 'últimos {n} dias', gm_you: 'você', gm_last: 'último uso {d}', gm_err: 'Não deu para ler o grupo ({e}).',
   offenders: 'Maiores ofensores', offOthers: 'Outros pontos', kpiFlagged: 'em conversas com alerta ({n})', sentToggle: 'Avisos mostrados durante as conversas ({n})',
   off_inchada: 'Inchada', off_retrabalho: 'Retrabalho {n}x', off_pesado_leve: 'Modelo pesado', off_pesado_leve_group: 'Subagentes pesados',
   savings: 'Onde dá para economizar', nothingUnusual: 'Nada fora do normal neste período. 👍',
