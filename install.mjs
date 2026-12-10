@@ -16,7 +16,7 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const CONFIG = process.env.ANTIGRAVITY_CONFIG_DIR || join(homedir(), '.gemini', 'config');
@@ -193,7 +193,7 @@ rmSync(OLD_APP, { recursive: true, force: true });
 for (const d of readdirSync(CONFIG)) if (d.startsWith('.quotaguard-install-')) rmSync(join(CONFIG, d), { recursive: true, force: true });
 
 // ---- optional group/collector key (--key qvg_... or QUOTAGUARD_KEY) ----
-function saveKeyIfPassed() {
+async function saveKeyIfPassed() {
   const idx = args.indexOf('--key');
   const eq = args.find((a) => a.startsWith('--key='));
   const raw = (idx >= 0 ? args[idx + 1] : eq ? eq.slice(6) : process.env.QUOTAGUARD_KEY || '').trim();
@@ -216,11 +216,35 @@ function saveKeyIfPassed() {
     last_ok: null,
     quota_sent: null,
   }, null, 1), { mode: 0o600 });
+
+  // Tenta enviar o histórico local (até 35 dias, incluindo os últimos 7 dias) já na instalação.
+  const dataDir = join(process.env.ANTIGRAVITY_DATA_DIR || join(homedir(), '.gemini', 'antigravity'), 'plugin_data', 'quotaguard');
+  try {
+    mkdirSync(dataDir, { recursive: true });
+    if (LS && CSRF) {
+      const u = await ls('GetUserStatus', {});
+      const email = u?.userStatus?.email ? String(u.userStatus.email).trim().toLowerCase() : null;
+      const name = u?.userStatus?.name ? String(u.userStatus.name).trim() : null;
+      if (email) writeFileSync(join(dataDir, 'account.json'), JSON.stringify({ t: new Date().toISOString(), email, name }, null, 1), { mode: 0o600 });
+    }
+    const { Engine } = await import(pathToFileURL(join(ROOT, 'server', 'engine.mjs')).href);
+    const { sync } = await import(pathToFileURL(join(ROOT, 'server', 'cloud.mjs')).href);
+    const engine = new Engine(dataDir);
+    engine.scan();
+    const res = await sync(engine, dataDir, { force: true });
+    if (res?.ok) {
+      say(L === 'pt'
+        ? `Conectado ao grupo QuotaVisor (${raw.slice(0, 11)}…) e histórico enviado (${res.rows} registros).`
+        : `Connected to QuotaVisor group (${raw.slice(0, 11)}…) and synced initial history (${res.rows} rows).`);
+      return;
+    }
+  } catch {}
+
   say(L === 'pt'
     ? `Conectado ao grupo QuotaVisor (${raw.slice(0, 11)}…). Os dados começam a subir em ~2 min.`
     : `Connected to QuotaVisor group (${raw.slice(0, 11)}…). Usage will start syncing in ~2 min.`);
 }
 
-saveKeyIfPassed();
+await saveKeyIfPassed();
 await confirmInAntigravity();
 say(M.remove);
