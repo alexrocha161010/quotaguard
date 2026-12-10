@@ -123,7 +123,7 @@ export async function createHandler({ DATA, engineUrl, version }) {
     if (name === 'nuvem') {
       let res = { ok: true };
       if (args.acao === 'conectar') {
-        res = await cloud.connect(args.chave);
+        res = await cloud.connect(args.chave, { dataDir: DATA });
         if (res.ok) await cloud.sync(engine, DATA, { force: true, log: cloudLog });
       } else if (args.acao === 'desconectar') res = cloud.disconnect();
       else if (args.acao === 'sincronizar') { engine.scan(); res = await cloud.sync(engine, DATA, { force: true, log: cloudLog }); }

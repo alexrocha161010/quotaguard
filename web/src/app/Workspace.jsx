@@ -177,11 +177,14 @@ function Usage({ ws, members, me, isAdmin }) {
   const [usage, setUsage] = useState([]);
   const [quotas, setQuotas] = useState([]);
   const [tokens, setTokens] = useState([]);
+  const [groupTokens, setGroupTokens] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [label, setLabel] = useState('');
   const [newKey, setNewKey] = useState('');
+  const [newGroupKey, setNewGroupKey] = useState('');
   const [busyKey, setBusyKey] = useState(false);
+  const [busyGroupKey, setBusyGroupKey] = useState(false);
 
   const memberIds = useMemo(() => members.map((m) => m.id), [members]);
   const memberMap = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
@@ -190,7 +193,7 @@ function Usage({ ws, members, me, isAdmin }) {
     setLoading(true);
     setError('');
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    const [uRes, qRes, tRes] = await Promise.all([
+    const [uRes, qRes, tRes, gtRes] = await Promise.all([
       supabase.rpc('qv_usage_daily', { p_workspace_id: ws.id, p_days: days, p_tz: tz }),
       supabase.rpc('qv_quota_latest', { p_workspace_id: ws.id }),
       memberIds.length
@@ -199,14 +202,21 @@ function Usage({ ws, members, me, isAdmin }) {
             .in('member_id', memberIds)
             .order('created_at', { ascending: false })
         : Promise.resolve({ data: [], error: null }),
+      isAdmin
+        ? supabase.from('workspace_tokens')
+            .select('id, label, token_prefix, created_at, last_used_at, revoked_at')
+            .eq('workspace_id', ws.id)
+            .order('created_at', { ascending: false })
+        : Promise.resolve({ data: [], error: null }),
     ]);
     setLoading(false);
-    const err = uRes.error || qRes.error || tRes.error;
+    const err = uRes.error || qRes.error || tRes.error || gtRes.error;
     if (err) setError(errText(err));
     setUsage(uRes.data || []);
     setQuotas(qRes.data || []);
     setTokens(tRes.data || []);
-  }, [ws.id, days, memberIds]);
+    setGroupTokens(gtRes.data || []);
+  }, [ws.id, days, memberIds, isAdmin]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -260,6 +270,22 @@ function Usage({ ws, members, me, isAdmin }) {
   async function revokeKey(id) {
     setError('');
     const { error } = await supabase.rpc('qv_revoke_token', { p_token_id: id });
+    if (error) return setError(errText(error));
+    await load();
+  }
+
+  async function createGroupKey() {
+    setBusyGroupKey(true); setError(''); setNewGroupKey('');
+    const { data, error } = await supabase.rpc('qv_create_group_token', { p_workspace_id: ws.id, p_label: null });
+    setBusyGroupKey(false);
+    if (error) return setError(errText(error));
+    setNewGroupKey(data || '');
+    await load();
+  }
+
+  async function revokeGroupKey(id) {
+    setError('');
+    const { error } = await supabase.rpc('qv_revoke_group_token', { p_token_id: id });
     if (error) return setError(errText(error));
     await load();
   }
@@ -385,9 +411,63 @@ function Usage({ ws, members, me, isAdmin }) {
         </div>
       </div>
 
+      {isAdmin && (
+        <div className="card stack">
+          <div className="card-head">
+            <div>
+              <h3>{t('us_group_key_title')}</h3>
+              <p className="muted small">{t('us_group_key_hint')}</p>
+            </div>
+            <button type="button" className="btn btn-primary" onClick={createGroupKey} disabled={busyGroupKey}>
+              <Icon name="key" size={16} />{t('us_group_key_create')}
+            </button>
+          </div>
+
+          {newGroupKey && (
+            <div className="stack">
+              <small className="muted">{t('us_key_once')}</small>
+              <div className="keybox big">
+                <code>{newGroupKey}</code>
+                <CopyButton text={newGroupKey} className="btn btn-sm btn-primary" />
+              </div>
+              <small className="muted">{t('us_group_key_cmd')}</small>
+              <div className="keybox">
+                <code>{`npx -y github:alexrocha161010/quotaguard --key ${newGroupKey}`}</code>
+                <CopyButton text={`npx -y github:alexrocha161010/quotaguard --key ${newGroupKey}`} className="btn btn-sm btn-primary" />
+              </div>
+            </div>
+          )}
+
+          {groupTokens.length > 0 && (
+            <div className="keys">
+              {groupTokens.map((tk) => (
+                <div className={'key-row' + (tk.revoked_at ? ' dim' : '')} key={tk.id}>
+                  <Icon name="key" size={18} />
+                  <div className="key-main">
+                    <b>{tk.label || tk.token_prefix}</b>
+                    <small className="muted mono">
+                      {tk.token_prefix}… · {tk.revoked_at
+                        ? t('us_key_revoked')
+                        : tk.last_used_at
+                          ? t('us_key_last_used', { d: timeAgo(tk.last_used_at) })
+                          : t('us_key_never_used')}
+                    </small>
+                  </div>
+                  {!tk.revoked_at && (
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => revokeGroupKey(tk.id)}>
+                      <Icon name="trash" size={15} />{t('us_key_revoke')}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="card stack">
         <div>
-          <h3>{t('us_keys_title')}</h3>
+          <h3>{isAdmin ? t('us_personal_keys_title') : t('us_keys_title')}</h3>
           <p className="muted small">{t('us_keys_hint')}</p>
         </div>
 

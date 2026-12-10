@@ -7,7 +7,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const MAX_BYTES = 256_000;
 const MAX_ROWS = 2_000;
-const TOKEN_RE = /^qg_[0-9a-f]{48}$/;
+const TOKEN_RE = /^(?:qg|qvg)_[0-9a-f]{48}$/;
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -53,7 +53,13 @@ Deno.serve(async (req) => {
 
   const { data, error } = await supabase.rpc("qg_ingest", {
     p_token_hash: await sha256Hex(token),
-    p_payload: { machine_id: payload.machine_id, rollups, quota },
+    p_payload: {
+      machine_id: payload.machine_id,
+      email: payload.email,
+      display_name: payload.display_name,
+      rollups,
+      quota,
+    },
   });
 
   if (error) {
@@ -62,6 +68,9 @@ Deno.serve(async (req) => {
     if (!bad) console.error("qg_ingest", error);
     return json({ ok: false, error: bad ? "invalid_data" : "server_error" }, bad ? 400 : 500);
   }
-  if (!data?.ok) return json(data ?? { ok: false, error: "invalid_token" }, 401);
+  if (!data?.ok) {
+    const status = data?.error === "email_required" ? 400 : 401;
+    return json(data ?? { ok: false, error: "invalid_token" }, status);
+  }
   return json(data);
 });

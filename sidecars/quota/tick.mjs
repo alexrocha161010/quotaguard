@@ -68,11 +68,16 @@ function pickPlan(o, path = [], out = {}) {
 }
 let lastPlan = 0;
 export async function planTick({ rpc, DATA, log }) {
-  if (Date.now() - lastPlan < 60 * 60 * 1000) return;
+  const accFile = join(DATA, 'account.json');
+  if (existsSync(accFile) && Date.now() - lastPlan < 60 * 60 * 1000) return;
   lastPlan = Date.now();
   const r = await rpc('GetUserStatus');
   if (r.status !== 200) { log(`GetUserStatus HTTP ${r.status}`); return; }
-  writeFileSync(join(DATA, 'plan.json'), JSON.stringify({ t: new Date().toISOString(), fields: pickPlan(JSON.parse(r.text)) }, null, 1));
+  const raw = JSON.parse(r.text);
+  writeFileSync(join(DATA, 'plan.json'), JSON.stringify({ t: new Date().toISOString(), fields: pickPlan(raw) }, null, 1));
+  const email = raw?.userStatus?.email ? String(raw.userStatus.email).trim().toLowerCase() : null;
+  const name = raw?.userStatus?.name ? String(raw.userStatus.name).trim() : null;
+  if (email) writeFileSync(accFile, JSON.stringify({ t: new Date().toISOString(), email, name }, null, 1), { mode: 0o600 });
 }
 
 // Notificação do sistema quando a cota de um grupo cai a 25% / 10%.

@@ -10,7 +10,7 @@ import { categoryOf, groupOf, readQuota } from './engine.mjs';
 
 export const INGEST_URL = process.env.QUOTAVISOR_INGEST_URL || 'https://htksfxaqzsbwkbaklprf.supabase.co/functions/v1/ingest';
 export const APP_URL = 'https://quotavisor.pages.dev/app/';
-export const TOKEN_RE = /^qg_[0-9a-f]{48}$/;
+export const TOKEN_RE = /^(?:qg|qvg)_[0-9a-f]{48}$/;
 const MAX_ROWS = 1500;           // limite do servidor: 2000 linhas por envio
 const FULL_DAYS = 35;            // 1º envio: histórico que o servidor aceita
 const RECENT_MS = 48 * 36e5;     // depois: reenvia as últimas 48 h (o servidor guarda o maior total)
@@ -31,11 +31,17 @@ function writeConfig(c) {
 }
 const patch = (p) => { const c = { ...readConfig(), ...p }; writeConfig(c); return c; };
 
+export function readAccount(dataDir) {
+  if (!dataDir) return {};
+  try { return JSON.parse(readFileSync(join(dataDir, 'account.json'), 'utf-8')); } catch { return {}; }
+}
+
 // Estado para o painel (sem a chave).
 export function status() {
   const c = readConfig();
   return {
-    connected: !!c.token, prefix: c.token ? c.token.slice(0, 10) : null, label: c.label || null,
+    connected: !!c.token, prefix: c.token ? c.token.slice(0, c.token.startsWith('qvg_') ? 11 : 10) : null, label: c.label || null,
+    email: c.email || null, isGroup: !!c.token?.startsWith('qvg_'),
     connectedAt: c.connected_at || null, lastOk: c.last_ok || null, lastError: c.last_error || null,
     revoked: !!c.revoked, appUrl: APP_URL,
   };
@@ -106,16 +112,32 @@ async function post(token, body, fetchImpl = fetch) {
 }
 
 // Confere a chave com um envio vazio e guarda.
-export async function connect(token, { fetchImpl } = {}) {
+export async function connect(token, { dataDir, email, name, fetchImpl } = {}) {
   token = String(token || '').trim();
   if (!TOKEN_RE.test(token)) return { ok: false, error: 'invalid_format' };
   const c = readConfig();
   const machine_id = c.machine_id || randomUUID();
+  const isGroup = token.startsWith('qvg_');
+  const acc = isGroup ? readAccount(dataDir) : {};
+  const userEmail = isGroup ? (String(email || acc.email || '').trim().toLowerCase() || null) : null;
+  const displayName = isGroup ? (String(name || acc.name || '').trim() || null) : null;
+  if (isGroup && !userEmail) return { ok: false, error: 'email_required' };
   let res;
-  try { res = await post(token, { machine_id, rollups: [], quota: [] }, fetchImpl); } catch { return { ok: false, error: 'offline' }; }
+  try {
+    res = await post(token, {
+      machine_id,
+      ...(userEmail ? { email: userEmail, display_name: displayName } : {}),
+      rollups: [],
+      quota: [],
+    }, fetchImpl);
+  } catch { return { ok: false, error: 'offline' }; }
   if (res.status === 401) return { ok: false, error: 'invalid_token' };
+  if (res.data?.error === 'email_required') return { ok: false, error: 'email_required' };
   if (res.status !== 200 || !res.data?.ok) return { ok: false, error: 'server' };
-  writeConfig({ machine_id, token, connected_at: new Date().toISOString(), full_sent: false, revoked: false, last_error: null, last_ok: null, quota_sent: null });
+  writeConfig({
+    machine_id, token, ...(userEmail ? { email: userEmail } : {}),
+    connected_at: new Date().toISOString(), full_sent: false, revoked: false, last_error: null, last_ok: null, quota_sent: null,
+  });
   return { ok: true };
 }
 
@@ -135,6 +157,14 @@ export async function sync(engine, dataDir, { force = false, fetchImpl, log = ()
   if (running) return running;
   running = (async () => {
     try {
+      const isGroup = c.token.startsWith('qvg_');
+      const acc = isGroup ? readAccount(dataDir) : {};
+      const email = isGroup ? (c.email || acc.email || null) : null;
+      const display_name = isGroup ? (acc.name || null) : null;
+      if (isGroup && !email) {
+        patch({ last_error: 'email_required' });
+        return { ok: false, error: 'email_required' };
+      }
       const events = [...engine.allEvents()];
       const since = c.full_sent ? new Date(Date.now() - RECENT_MS).toISOString() : new Date(Date.now() - FULL_DAYS * 864e5).toISOString();
       const rollups = buildRollups(events, since);
@@ -143,7 +173,12 @@ export async function sync(engine, dataDir, { force = false, fetchImpl, log = ()
       let sent = 0;
       for (let i = 0; i === 0 || i < rollups.length; i += MAX_ROWS) {
         const part = rollups.slice(i, i + MAX_ROWS);
-        const res = await post(c.token, { machine_id: c.machine_id, rollups: part, quota: i === 0 ? quota : [] }, fetchImpl);
+        const res = await post(c.token, {
+          machine_id: c.machine_id,
+          ...(email ? { email, display_name } : {}),
+          rollups: part,
+          quota: i === 0 ? quota : [],
+        }, fetchImpl);
         if (res.status === 401) {
           patch({ revoked: true, last_error: 'invalid_token' });
           log('QuotaVisor: chave recusada (revogada?)');
@@ -152,7 +187,7 @@ export async function sync(engine, dataDir, { force = false, fetchImpl, log = ()
         if (res.status !== 200 || !res.data?.ok) throw new Error(res.data?.error || `HTTP ${res.status}`);
         sent += part.length;
       }
-      patch({ full_sent: true, last_ok: new Date().toISOString(), last_error: null, ...(quota.length ? { quota_sent: q.t } : {}) });
+      patch({ full_sent: true, last_ok: new Date().toISOString(), last_error: null, ...(email && !c.email ? { email } : {}), ...(quota.length ? { quota_sent: q.t } : {}) });
       fails = 0; nextTry = Date.now() + EVERY_MS;
       return { ok: true, rows: sent, quota: quota.length };
     } catch (e) {

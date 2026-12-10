@@ -10,6 +10,7 @@
 // When run from an Antigravity terminal (an AI agent installing it), it also checks with
 // Antigravity (read-only) that the plugin is loaded and enabled. It never forces a reload:
 // Antigravity picks the folder up by itself, and forcing it dropped the sidebar icon.
+import { randomUUID } from 'node:crypto';
 import {
   existsSync, lstatSync, statSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
@@ -191,5 +192,35 @@ if (existsSync(TARGET) && !isLink(TARGET)) {
 rmSync(OLD_APP, { recursive: true, force: true });
 for (const d of readdirSync(CONFIG)) if (d.startsWith('.quotaguard-install-')) rmSync(join(CONFIG, d), { recursive: true, force: true });
 
+// ---- optional group/collector key (--key qvg_... or QUOTAGUARD_KEY) ----
+function saveKeyIfPassed() {
+  const idx = args.indexOf('--key');
+  const eq = args.find((a) => a.startsWith('--key='));
+  const raw = (idx >= 0 ? args[idx + 1] : eq ? eq.slice(6) : process.env.QUOTAGUARD_KEY || '').trim();
+  if (!raw) return;
+  if (!/^(?:qg|qvg)_[0-9a-f]{48}$/.test(raw)) {
+    say(L === 'pt' ? `Chave ignorada (formato inválido: ${raw.slice(0, 12)}…)` : `Key ignored (invalid format: ${raw.slice(0, 12)}…)`);
+    return;
+  }
+  const cloudFile = join(QG_HOME, 'cloud.json');
+  let prev = {};
+  try { prev = JSON.parse(readFileSync(cloudFile, 'utf-8')); } catch {}
+  mkdirSync(QG_HOME, { recursive: true });
+  writeFileSync(cloudFile, JSON.stringify({
+    machine_id: prev.machine_id || randomUUID(),
+    token: raw,
+    connected_at: new Date().toISOString(),
+    full_sent: false,
+    revoked: false,
+    last_error: null,
+    last_ok: null,
+    quota_sent: null,
+  }, null, 1), { mode: 0o600 });
+  say(L === 'pt'
+    ? `Conectado ao grupo QuotaVisor (${raw.slice(0, 11)}…). Os dados começam a subir em ~2 min.`
+    : `Connected to QuotaVisor group (${raw.slice(0, 11)}…). Usage will start syncing in ~2 min.`);
+}
+
+saveKeyIfPassed();
 await confirmInAntigravity();
 say(M.remove);

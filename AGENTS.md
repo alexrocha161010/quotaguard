@@ -15,6 +15,7 @@ It runs only on the user's machine, sends nothing out, and stores only numbers (
    - If missing or older, ask the user to install the LTS from https://nodejs.org
      (macOS with Homebrew: `brew install node`). Don't install anything without their OK.
 2. **Install:** run `npx -y github:alexrocha161010/quotaguard` **in Antigravity's terminal** (your normal command tool).
+   - If the user also provided a QuotaVisor key (`qvg_...` or `qg_...`), pass `--key <KEY>` so it connects to the group automatically: `npx -y github:alexrocha161010/quotaguard --key <KEY>`.
    The installer copies the plugin into `~/.gemini/config/plugins/quotaguard`, Antigravity picks it up by itself,
    and the installer then checks with Antigravity and prints one of:
    - `…ENABLED / ATIVO…` → done. Tell the user to open the **QuotaGuard** panel in the sidebar.
