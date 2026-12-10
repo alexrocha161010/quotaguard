@@ -98,3 +98,42 @@ test('sync: envia lote + cota e marca revogada no 401', async () => {
   cloud.disconnect();
   assert.equal(cloud.status().connected, false);
 });
+
+test('troca de conta: cada conta manda só o seu uso/cota; conta sem chave pausa', async () => {
+  const data = mkdtempSync(join(tmpdir(), 'qg-acct-'));
+  const A = 'a@x.com', B = 'b@y.com';
+  const GKEY = 'qvg_' + 'b2'.repeat(24);
+  // formato antigo (≤ 0.5.2): chave de grupo presa ao e-mail A
+  writeFileSync(join(HOME, 'cloud.json'), JSON.stringify({ machine_id: 'm1', token: GKEY, email: A, full_sent: true, connected_at: iso(864e5) }));
+  writeFileSync(join(data, 'account.json'), JSON.stringify({ t: iso(0), email: B }));
+  // a cota lida agora é da conta B
+  writeFileSync(join(data, 'quota_latest.json'), JSON.stringify({ t: iso(30e3), acct: B, groups: [
+    { name: 'Gemini Models', models: ['Gemini 3 Flash'], buckets: [{ window: 'weekly', remaining: 0.36, reset: null }] }] }));
+  const ev = [
+    { c: 'c1', s: 1, t: iso(5 * 36e5), m: 'gemini-3-flash', i: 100, o: 0, k: 0 },   // antes da troca → A
+    { c: 'c2', s: 1, t: new Date(Date.now() + 1000).toISOString(), m: 'gemini-3-flash', i: 7, o: 0, k: 0 }, // depois → B
+  ];
+  const engine = { allEvents: () => ev };
+  const f = fakeFetch(() => ({ status: 200, data: { ok: true } }));
+  const r = await cloud.sync(engine, data, { force: true, fetchImpl: f });
+  assert.equal(r.ok, true);
+  assert.equal(f.calls.length, 1, 'só a conta com chave envia');
+  const body = f.calls[0].body;
+  assert.equal(body.email, A);
+  assert.deepEqual(body.quota, [], 'cota da conta B não vai para o grupo de A');
+  assert.equal(body.rollups.reduce((s, x) => s + x.input_tokens, 0), 100, 'só o uso feito com A');
+  const st = cloud.status(data);
+  assert.equal(st.connected, false);
+  assert.equal(st.paused, true);
+  assert.equal(st.account, B);
+
+  // volta para A: cota de A vai, status ligado
+  writeFileSync(join(data, 'account.json'), JSON.stringify({ t: iso(0), email: A }));
+  writeFileSync(join(data, 'quota_latest.json'), JSON.stringify({ t: iso(10e3), acct: A, groups: [
+    { name: 'Gemini Models', models: ['Gemini 3 Flash'], buckets: [{ window: 'weekly', remaining: 0.02, reset: null }] }] }));
+  const g = fakeFetch(() => ({ status: 200, data: { ok: true } }));
+  await cloud.sync(engine, data, { force: true, fetchImpl: g });
+  assert.equal(g.calls[0].body.quota[0].remaining_pct, 2);
+  assert.equal(cloud.status(data).connected, true);
+  cloud.disconnect(data);
+});

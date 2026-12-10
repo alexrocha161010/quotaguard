@@ -377,17 +377,18 @@ function groupSection(c) {
   if (c.connected && !c.revoked) {
     return `<section class="card qcompact"><div class="clrow">
       <span class="cldot ${c.lastError ? 'warn' : ''}"></span>
-      <span><b>${T('cl_on')}</b> <span class="muted sm">· ${esc(T('cl_key', { k: c.prefix }))} · ${esc(ago(c.lastOk))}</span></span>
+      <span><b>${T('cl_on')}</b> <span class="muted sm">· ${esc(T('cl_key', { k: c.prefix }))}${c.email ? ` · ${esc(c.email)}` : ''} · ${esc(ago(c.lastOk))}${c.otherAccounts ? ` · ${esc(T('cl_others', { n: c.otherAccounts }))}` : ''}</span></span>
       <span class="clact"><button class="link u" id="clSync" ${state.cloudBusy ? 'disabled' : ''}>${T('cl_sync')}</button>
       <button class="link u" id="clOpen">${T('cl_open')}</button>
       <button class="link u" id="clOff">${T('cl_off')}</button></span></div>
       ${c.lastError ? `<p class="muted sm">${esc(T('cl_offline'))}</p>` : ''}${err}</section>`;
   }
-  const open = state.cloudOpen || c.revoked;
+  const open = state.cloudOpen || c.revoked || c.paused;
   return `<section class="card qcompact">
-    <button class="qline" id="clToggle"><span class="qtitle">👥 ${T('cl_title')}</span> <span class="qp">${T('cl_tag')}</span><span class="qchev">${open ? '▲' : '▼'}</span></button>
+    <button class="qline" id="clToggle"><span class="qtitle">👥 ${T('cl_title')}</span> ${c.paused ? `<span class="qp crit"><b>${T('cl_pausedTag')}</b></span>` : `<span class="qp">${T('cl_tag')}</span>`}<span class="qchev">${open ? '▲' : '▼'}</span></button>
     ${open ? `<div class="mt">
       ${c.revoked ? `<div class="alert medio">${esc(T('cl_revoked'))}</div>` : ''}
+      ${c.paused ? `<div class="alert alto">${esc(T('cl_paused', { email: c.account, n: c.otherAccounts }))}</div>` : ''}
       <p class="muted">${esc(T('cl_pitch'))} <button class="link u" id="clOpen">${T('cl_open')}</button></p>
       ${form}${err}
       <p class="muted sm">${esc(T('cl_sends'))}</p>

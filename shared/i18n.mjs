@@ -27,6 +27,8 @@ const en = {
   renews: 'renews {when} · this machine this cycle: <b>{n}</b> uncached ({c} calls)',
   quotaShared: 'Quota belongs to the whole account (everyone who uses it). Only this machine\'s share is shown here; with everyone on QuotaGuard you can compare shares.',
   // seções
+  cl_others: '+{n} other account(s) linked', cl_pausedTag: 'sending paused',
+  cl_paused: 'You are now using {email}, which is not linked to a group. Nothing from this account is sent, so families don\'t get mixed up ({n} other account(s) of this machine keep their own group). Paste this account\'s group key to link it.',
   offenders: 'Top offenders', offOthers: 'Other findings', kpiFlagged: 'in flagged conversations ({n})', sentToggle: 'Alerts shown during conversations ({n})',
   off_inchada: 'Bloated', off_retrabalho: 'Rework {n}x', off_pesado_leve: 'Heavy model', off_pesado_leve_group: 'Heavy subagents',
   savings: 'Where you can save', nothingUnusual: 'Nothing unusual in this period. 👍',
@@ -120,6 +122,8 @@ const pt = {
   quotaUnavailable: 'Cota da conta ainda indisponível (aguardando API local do Antigravity).',
   renews: 'renova {when} · esta máquina neste ciclo: <b>{n}</b> sem cache ({c} chamadas)',
   quotaShared: 'A cota é da conta inteira (todas as pessoas que usam). Aqui aparece só a parte desta máquina; com todos usando o QuotaGuard, dá para comparar as partes.',
+  cl_others: '+{n} outra(s) conta(s) ligada(s)', cl_pausedTag: 'envio pausado',
+  cl_paused: 'Você está usando a conta {email}, que não está ligada a um grupo. Nada desta conta é enviado, para não misturar famílias ({n} outra(s) conta(s) desta máquina seguem no grupo delas). Cole a chave do grupo desta conta para ligá-la.',
   offenders: 'Maiores ofensores', offOthers: 'Outros pontos', kpiFlagged: 'em conversas com alerta ({n})', sentToggle: 'Avisos mostrados durante as conversas ({n})',
   off_inchada: 'Inchada', off_retrabalho: 'Retrabalho {n}x', off_pesado_leve: 'Modelo pesado', off_pesado_leve_group: 'Subagentes pesados',
   savings: 'Onde dá para economizar', nothingUnusual: 'Nada fora do normal neste período. 👍',

@@ -109,7 +109,7 @@ export async function createHandler({ DATA, engineUrl, version }) {
     const r = await engine.report(periodo);
     r.lang = langOf();
     r.update = upd.status(DATA, ROOT);
-    r.cloud = cloud.status();
+    r.cloud = cloud.status(DATA);
     return r;
   }
 
@@ -125,7 +125,7 @@ export async function createHandler({ DATA, engineUrl, version }) {
       if (args.acao === 'conectar') {
         res = await cloud.connect(args.chave, { dataDir: DATA });
         if (res.ok) await cloud.sync(engine, DATA, { force: true, log: cloudLog });
-      } else if (args.acao === 'desconectar') res = cloud.disconnect();
+      } else if (args.acao === 'desconectar') res = cloud.disconnect(DATA);
       else if (args.acao === 'sincronizar') { engine.scan(); res = await cloud.sync(engine, DATA, { force: true, log: cloudLog }); }
       const r = await full(periodo);
       r.cloudResult = res;

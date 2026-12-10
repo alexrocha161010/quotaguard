@@ -3,7 +3,7 @@
 // Nunca envia título/id de conversa, projeto, arquivos, prompts ou código.
 // A chave fica em ~/.quotaguard/cloud.json (fora do PLUGIN_DATA, que o Antigravity pode apagar).
 import { randomUUID } from 'node:crypto';
-import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { categoryOf, groupOf, readQuota } from './engine.mjs';
@@ -19,8 +19,22 @@ const EVERY_MS = 3 * 60e3;
 const dir = () => process.env.QUOTAGUARD_HOME || join(homedir(), '.quotaguard');
 const file = () => join(dir(), 'cloud.json');
 
+// cloud.json: { machine_id, links: { "<e-mail da conta Google>": { token, connected_at, ... } } }
+// Cada conta do Antigravity tem a sua chave: quem alterna contas (famílias diferentes) manda
+// cada uma para o grupo certo; conta sem chave não envia nada. Chave '' = ainda sem conta conhecida.
+const LINK_KEYS = ['token', 'label', 'connected_at', 'full_sent', 'revoked', 'last_error', 'last_ok', 'quota_sent'];
+function normalize(c) {
+  if (!c.links) c.links = {};
+  if (c.token) { // formato antigo (≤ 0.5.2): uma chave só, presa ao e-mail do momento da conexão
+    const k = c.email || '';
+    c.links[k] = Object.fromEntries(LINK_KEYS.map((x) => [x, c[x] ?? null]));
+    c.legacy_email = c.email || null;
+    for (const x of [...LINK_KEYS, 'email']) delete c[x];
+  }
+  return c;
+}
 export function readConfig() {
-  try { return JSON.parse(readFileSync(file(), 'utf-8')); } catch { return {}; }
+  try { return normalize(JSON.parse(readFileSync(file(), 'utf-8'))); } catch { return normalize({}); }
 }
 function writeConfig(c) {
   mkdirSync(dir(), { recursive: true });
@@ -29,21 +43,52 @@ function writeConfig(c) {
   renameSync(tmp, file());
   try { chmodSync(file(), 0o600); } catch {}
 }
-const patch = (p) => { const c = { ...readConfig(), ...p }; writeConfig(c); return c; };
+const patchLink = (email, p) => { const c = readConfig(); c.links[email] = { ...(c.links[email] || {}), ...p }; writeConfig(c); return c; };
 
 export function readAccount(dataDir) {
   if (!dataDir) return {};
   try { return JSON.parse(readFileSync(join(dataDir, 'account.json'), 'utf-8')); } catch { return {}; }
 }
+const curEmail = (dataDir) => { const e = readAccount(dataDir).email; return e ? String(e).trim().toLowerCase() : ''; };
+
+// Linha do tempo das contas (account_log.jsonl: {t, email}), gravada pelo sidecar a cada 2 min
+// e aqui a cada envio. Diz de qual conta é cada chamada de modelo.
+export function readAccountLog(dataDir) {
+  try {
+    return readFileSync(join(dataDir, 'account_log.jsonl'), 'utf-8').split('\n').filter(Boolean)
+      .map((l) => { try { return JSON.parse(l); } catch { return null; } })
+      .filter((x) => x?.t && x.email).sort((a, b) => a.t.localeCompare(b.t));
+  } catch { return []; }
+}
+export function noteAccount(dataDir, email, t = new Date().toISOString()) {
+  if (!dataDir || !email) return;
+  const log = readAccountLog(dataDir);
+  if (log.at(-1)?.email === email) return;
+  mkdirSync(dataDir, { recursive: true });
+  appendFileSync(join(dataDir, 'account_log.jsonl'), JSON.stringify({ t, email }) + '\n', { mode: 0o600 });
+}
+// Conta ativa num instante: a última troca antes dele (antes da 1ª troca registrada = a 1ª conta).
+export function accountAt(log, t) {
+  if (!log.length) return '';
+  let cur = log[0].email;
+  for (const x of log) { if (x.t <= t) cur = x.email; else break; }
+  return cur;
+}
 
 // Estado para o painel (sem a chave).
-export function status() {
+export function status(dataDir) {
   const c = readConfig();
+  const acc = curEmail(dataDir);
+  const k = acc && c.links[acc] ? acc : (c.links[''] ? '' : (!acc && Object.keys(c.links).length === 1 ? Object.keys(c.links)[0] : null));
+  const l = k == null ? null : c.links[k];
+  const others = Object.keys(c.links).filter((x) => x !== k && c.links[x]?.token);
   return {
-    connected: !!c.token, prefix: c.token ? c.token.slice(0, c.token.startsWith('qvg_') ? 11 : 10) : null, label: c.label || null,
-    email: c.email || null, isGroup: !!c.token?.startsWith('qvg_'),
-    connectedAt: c.connected_at || null, lastOk: c.last_ok || null, lastError: c.last_error || null,
-    revoked: !!c.revoked, appUrl: APP_URL,
+    connected: !!l?.token, prefix: l?.token ? l.token.slice(0, l.token.startsWith('qvg_') ? 11 : 10) : null, label: l?.label || null,
+    email: k || acc || null, account: acc || null, isGroup: !!l?.token?.startsWith('qvg_'),
+    connectedAt: l?.connected_at || null, lastOk: l?.last_ok || null, lastError: l?.last_error || null,
+    revoked: !!l?.revoked, appUrl: APP_URL,
+    paused: !!acc && !l?.token && others.length > 0, // trocou para uma conta sem chave: nada é enviado
+    otherAccounts: others.length,
   };
 }
 
@@ -111,15 +156,16 @@ async function post(token, body, fetchImpl = fetch) {
   return { status: r.status, data };
 }
 
-// Confere a chave com um envio vazio e guarda.
+// Confere a chave com um envio vazio e guarda, ligada à conta do Antigravity ativa agora.
 export async function connect(token, { dataDir, email, name, fetchImpl } = {}) {
   token = String(token || '').trim();
   if (!TOKEN_RE.test(token)) return { ok: false, error: 'invalid_format' };
   const c = readConfig();
   const machine_id = c.machine_id || randomUUID();
   const isGroup = token.startsWith('qvg_');
-  const acc = isGroup ? readAccount(dataDir) : {};
-  const userEmail = isGroup ? (String(email || acc.email || '').trim().toLowerCase() || null) : null;
+  const acc = readAccount(dataDir);
+  const accEmail = String(email || acc.email || '').trim().toLowerCase() || null;
+  const userEmail = isGroup ? accEmail : null;
   const displayName = isGroup ? (String(name || acc.name || '').trim() || null) : null;
   if (isGroup && !userEmail) return { ok: false, error: 'email_required' };
   let res;
@@ -135,16 +181,22 @@ export async function connect(token, { dataDir, email, name, fetchImpl } = {}) {
   if (res.data?.error === 'email_required') return { ok: false, error: 'email_required' };
   if (res.data?.error === 'email_not_invited') return { ok: false, error: 'email_not_invited' };
   if (res.status !== 200 || !res.data?.ok) return { ok: false, error: 'server' };
-  writeConfig({
-    machine_id, token, ...(userEmail ? { email: userEmail } : {}),
-    connected_at: new Date().toISOString(), full_sent: false, revoked: false, last_error: null, last_ok: null, quota_sent: null,
-  });
+  const k = accEmail || '';
+  if (k) { delete c.links['']; noteAccount(dataDir, k); }
+  c.machine_id = machine_id;
+  c.links[k] = { token, connected_at: new Date().toISOString(), full_sent: false, revoked: false, last_error: null, last_ok: null, quota_sent: null };
+  writeConfig(c);
   return { ok: true };
 }
 
-export function disconnect() {
+// Desliga só a chave da conta ativa (as das outras contas continuam).
+export function disconnect(dataDir) {
   const c = readConfig();
-  writeConfig({ machine_id: c.machine_id }); // mantém o id anônimo da máquina
+  const acc = curEmail(dataDir);
+  if (acc && c.links[acc]) delete c.links[acc];
+  else if (c.links['']) delete c.links[''];
+  else if (!acc) c.links = {};
+  writeConfig(c);
   return { ok: true };
 }
 
@@ -152,49 +204,68 @@ let nextTry = 0, fails = 0, running = null;
 
 // Chamado de minuto em minuto pelo servidor do painel; envia a cada 3 min (ou na hora, com force).
 export async function sync(engine, dataDir, { force = false, fetchImpl, log = () => {} } = {}) {
-  const c = readConfig();
-  if (!c.token || c.revoked) return { skipped: true };
+  let c = readConfig();
+  if (!Object.values(c.links).some((l) => l?.token && !l.revoked)) return { skipped: true };
   if (!force && Date.now() < nextTry) return { skipped: true };
   if (running) return running;
   running = (async () => {
     try {
-      const isGroup = c.token.startsWith('qvg_');
-      const acc = isGroup ? readAccount(dataDir) : {};
-      const email = isGroup ? (c.email || acc.email || null) : null;
-      const display_name = isGroup ? (acc.name || null) : null;
-      if (isGroup && !email) {
-        patch({ last_error: 'email_required' });
-        return { ok: false, error: 'email_required' };
+      const acc = readAccount(dataDir);
+      const cur = curEmail(dataDir);
+      // migração: o histórico de antes desta versão é da conta que estava ligada
+      if (c.legacy_email) {
+        mkdirSync(dataDir, { recursive: true });
+        appendFileSync(join(dataDir, 'account_log.jsonl'), JSON.stringify({ t: '1970-01-01T00:00:00.000Z', email: c.legacy_email }) + '\n', { mode: 0o600 });
+        delete c.legacy_email; writeConfig(c);
       }
-      const events = [...engine.allEvents()];
-      const since = c.full_sent ? new Date(Date.now() - RECENT_MS).toISOString() : new Date(Date.now() - FULL_DAYS * 864e5).toISOString();
-      const rollups = buildRollups(events, since);
+      if (cur) noteAccount(dataDir, cur);
+      // chave instalada sem conta conhecida (--key): fica com a conta ativa
+      if (cur && c.links['']?.token && !c.links[cur]) { c.links[cur] = c.links['']; delete c.links['']; writeConfig(c); }
+      c = readConfig();
+      const accLog = readAccountLog(dataDir);
+      const all = [...engine.allEvents()];
       const q = readQuota(dataDir);
-      const quota = q && q.t !== c.quota_sent ? buildQuota(q, events) : [];
-      let sent = 0;
-      for (let i = 0; i === 0 || i < rollups.length; i += MAX_ROWS) {
-        const part = rollups.slice(i, i + MAX_ROWS);
-        const res = await post(c.token, {
-          machine_id: c.machine_id,
-          ...(email ? { email, display_name } : {}),
-          rollups: part,
-          quota: i === 0 ? quota : [],
-        }, fetchImpl);
-        if (res.status === 401) {
-          patch({ revoked: true, last_error: 'invalid_token' });
-          log('QuotaVisor: chave recusada (revogada?)');
-          return { ok: false, error: 'invalid_token' };
+      const out = { ok: true, rows: 0, quota: 0 };
+      for (const [email, l] of Object.entries(c.links)) {
+        if (!l?.token || l.revoked) continue;
+        const isGroup = l.token.startsWith('qvg_');
+        if (isGroup && !email) { patchLink(email, { last_error: 'email_required' }); out.ok = false; out.error = 'email_required'; continue; }
+        // só o que foi feito com esta conta (sem linha do tempo = máquina de uma conta só)
+        const events = email && accLog.length ? all.filter((e) => accountAt(accLog, e.t) === email) : all;
+        const since = l.full_sent ? new Date(Date.now() - RECENT_MS).toISOString() : new Date(Date.now() - FULL_DAYS * 864e5).toISOString();
+        const rollups = buildRollups(events, since);
+        // cota: só a leitura feita com esta conta ativa
+        const qOwner = q?.acct || cur;
+        const quota = q && q.t !== l.quota_sent && (!email || !qOwner || qOwner === email) ? buildQuota(q, events) : [];
+        const display_name = isGroup && email === cur ? (acc.name || null) : null;
+        let sent = 0;
+        for (let i = 0; i === 0 || i < rollups.length; i += MAX_ROWS) {
+          const part = rollups.slice(i, i + MAX_ROWS);
+          const res = await post(l.token, {
+            machine_id: c.machine_id,
+            ...(isGroup ? { email, display_name } : {}),
+            rollups: part,
+            quota: i === 0 ? quota : [],
+          }, fetchImpl);
+          if (res.status === 401) {
+            patchLink(email, { revoked: true, last_error: 'invalid_token' });
+            log(`QuotaVisor: chave recusada (revogada?) · ${email || 'sem conta'}`);
+            out.ok = false; out.error = 'invalid_token'; sent = -1; break;
+          }
+          if (res.status !== 200 || !res.data?.ok) throw new Error(res.data?.error || `HTTP ${res.status}`);
+          sent += part.length;
         }
-        if (res.status !== 200 || !res.data?.ok) throw new Error(res.data?.error || `HTTP ${res.status}`);
-        sent += part.length;
+        if (sent < 0) continue;
+        patchLink(email, { full_sent: true, last_ok: new Date().toISOString(), last_error: null, ...(quota.length ? { quota_sent: q.t } : {}) });
+        out.rows += sent; out.quota += quota.length;
       }
-      patch({ full_sent: true, last_ok: new Date().toISOString(), last_error: null, ...(email && !c.email ? { email } : {}), ...(quota.length ? { quota_sent: q.t } : {}) });
       fails = 0; nextTry = Date.now() + EVERY_MS;
-      return { ok: true, rows: sent, quota: quota.length };
+      return out;
     } catch (e) {
       fails++;
       nextTry = Date.now() + Math.min(30 * 60e3, EVERY_MS * 2 ** Math.min(fails - 1, 4));
-      patch({ last_error: e?.name === 'TimeoutError' || /fetch failed/i.test(e?.message) ? 'offline' : String(e?.message || e).slice(0, 120) });
+      const err = e?.name === 'TimeoutError' || /fetch failed/i.test(e?.message) ? 'offline' : String(e?.message || e).slice(0, 120);
+      const cc = readConfig(); for (const k of Object.keys(cc.links)) cc.links[k].last_error = err; writeConfig(cc);
       log(`QuotaVisor: falha no envio: ${e?.message || e}`);
       return { ok: false, error: 'retry' };
     } finally { running = null; }

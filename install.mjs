@@ -202,31 +202,32 @@ async function saveKeyIfPassed() {
     say(L === 'pt' ? `Chave ignorada (formato inválido: ${raw.slice(0, 12)}…)` : `Key ignored (invalid format: ${raw.slice(0, 12)}…)`);
     return;
   }
+  // A chave fica ligada à conta do Antigravity ativa agora (cloud.json → links[e-mail]);
+  // chaves de outras contas desta máquina são mantidas.
   const cloudFile = join(QG_HOME, 'cloud.json');
-  let prev = {};
-  try { prev = JSON.parse(readFileSync(cloudFile, 'utf-8')); } catch {}
-  mkdirSync(QG_HOME, { recursive: true });
-  writeFileSync(cloudFile, JSON.stringify({
-    machine_id: prev.machine_id || randomUUID(),
-    token: raw,
-    connected_at: new Date().toISOString(),
-    full_sent: false,
-    revoked: false,
-    last_error: null,
-    last_ok: null,
-    quota_sent: null,
-  }, null, 1), { mode: 0o600 });
-
-  // Tenta enviar o histórico local (até 35 dias, incluindo os últimos 7 dias) já na instalação.
   const dataDir = join(process.env.ANTIGRAVITY_DATA_DIR || join(homedir(), '.gemini', 'antigravity'), 'plugin_data', 'quotaguard');
+  let email = null, name = null;
   try {
     mkdirSync(dataDir, { recursive: true });
     if (LS && CSRF) {
       const u = await ls('GetUserStatus', {});
-      const email = u?.userStatus?.email ? String(u.userStatus.email).trim().toLowerCase() : null;
-      const name = u?.userStatus?.name ? String(u.userStatus.name).trim() : null;
+      email = u?.userStatus?.email ? String(u.userStatus.email).trim().toLowerCase() : null;
+      name = u?.userStatus?.name ? String(u.userStatus.name).trim() : null;
       if (email) writeFileSync(join(dataDir, 'account.json'), JSON.stringify({ t: new Date().toISOString(), email, name }, null, 1), { mode: 0o600 });
     }
+  } catch {}
+  if (!email) { try { email = JSON.parse(readFileSync(join(dataDir, 'account.json'), 'utf-8')).email || null; } catch {} }
+  let prev = {};
+  try { prev = JSON.parse(readFileSync(cloudFile, 'utf-8')); } catch {}
+  const links = { ...(prev.links || {}) };
+  if (prev.token) links[prev.email || ''] = { token: prev.token, connected_at: prev.connected_at || null, full_sent: !!prev.full_sent, revoked: !!prev.revoked, last_error: null, last_ok: prev.last_ok || null, quota_sent: prev.quota_sent || null };
+  if (email) delete links[''];
+  links[email || ''] = { token: raw, connected_at: new Date().toISOString(), full_sent: false, revoked: false, last_error: null, last_ok: null, quota_sent: null };
+  mkdirSync(QG_HOME, { recursive: true });
+  writeFileSync(cloudFile, JSON.stringify({ machine_id: prev.machine_id || randomUUID(), links, ...(prev.token && prev.email ? { legacy_email: prev.email } : {}) }, null, 1), { mode: 0o600 });
+
+  // Tenta enviar o histórico local (até 35 dias, incluindo os últimos 7 dias) já na instalação.
+  try {
     const { Engine } = await import(pathToFileURL(join(ROOT, 'server', 'engine.mjs')).href);
     const { sync } = await import(pathToFileURL(join(ROOT, 'server', 'cloud.mjs')).href);
     const engine = new Engine(dataDir);

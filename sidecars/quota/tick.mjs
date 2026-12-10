@@ -1,6 +1,6 @@
 // QuotaGuard — leitura da cota (recarregado a cada ciclo; pode mudar sem reiniciar).
 // Usa só RetrieveUserQuotaSummary (leitura). Guarda apenas: grupo, modelos do grupo,
-// janela (semanal/5h), fração restante e hora de renovação. Nada de e-mail/conta.
+// janela (semanal/5h), fração restante e hora de renovação, mais a conta ativa (só local).
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFile } from 'node:child_process';
@@ -19,7 +19,8 @@ function modelsFrom(desc = '') {
 export async function tick({ rpc, DATA, log }) {
   try { await refreshOnUpdate({ rpc, DATA, log }); } catch (e) { log(`recarregar painel: ${e?.message || e}`); }
   try { await healMcp({ rpc, DATA, log }); } catch (e) { log(`religar: ${e?.message || e}`); }
-  try { await planTick({ rpc, DATA, log }); } catch (e) { log(`plano: ${e?.message || e}`); }
+  let acct = null;
+  try { acct = await planTick({ rpc, DATA, log }); } catch (e) { log(`plano: ${e?.message || e}`); }
   const r = await rpc('RetrieveUserQuotaSummary');
   if (r.status !== 200) { log(`RetrieveUserQuotaSummary HTTP ${r.status}`); return; }
   const raw = JSON.parse(r.text);
@@ -33,7 +34,8 @@ export async function tick({ rpc, DATA, log }) {
     })),
   }));
   if (!groups.length) { log('resposta sem grupos'); return; }
-  const snap = { t: new Date().toISOString(), groups };
+  // acct: de qual conta é esta leitura (fica só nesta máquina; o envio ao grupo usa para não misturar famílias)
+  const snap = { t: new Date().toISOString(), groups, ...(acct ? { acct } : {}) };
   try { await notifyLow(groups, DATA, log); } catch (e) { log(`notificação: ${e?.message || e}`); }
   const latestFile = join(DATA, 'quota_latest.json');
   const prev = existsSync(latestFile) ? readFileSync(latestFile, 'utf-8') : '';
@@ -67,17 +69,34 @@ function pickPlan(o, path = [], out = {}) {
   return out;
 }
 let lastPlan = 0;
+// A cada ciclo (2 min): qual conta Google está ativa. Quem alterna contas (famílias diferentes)
+// precisa que cada chamada de modelo e cada leitura de cota fique com a conta certa.
+// O plano (plan.json) continua sendo regravado só de hora em hora.
 export async function planTick({ rpc, DATA, log }) {
   const accFile = join(DATA, 'account.json');
-  if (existsSync(accFile) && Date.now() - lastPlan < 60 * 60 * 1000) return;
-  lastPlan = Date.now();
   const r = await rpc('GetUserStatus');
-  if (r.status !== 200) { log(`GetUserStatus HTTP ${r.status}`); return; }
+  if (r.status !== 200) { log(`GetUserStatus HTTP ${r.status}`); return null; }
   const raw = JSON.parse(r.text);
-  writeFileSync(join(DATA, 'plan.json'), JSON.stringify({ t: new Date().toISOString(), fields: pickPlan(raw) }, null, 1));
+  if (!existsSync(join(DATA, 'plan.json')) || Date.now() - lastPlan >= 60 * 60 * 1000) {
+    lastPlan = Date.now();
+    writeFileSync(join(DATA, 'plan.json'), JSON.stringify({ t: new Date().toISOString(), fields: pickPlan(raw) }, null, 1));
+  }
   const email = raw?.userStatus?.email ? String(raw.userStatus.email).trim().toLowerCase() : null;
   const name = raw?.userStatus?.name ? String(raw.userStatus.name).trim() : null;
-  if (email) writeFileSync(accFile, JSON.stringify({ t: new Date().toISOString(), email, name }, null, 1), { mode: 0o600 });
+  if (!email) return null;
+  let prev = {};
+  try { prev = JSON.parse(readFileSync(accFile, 'utf-8')); } catch {}
+  if (prev.email !== email || prev.name !== name || Date.now() - Date.parse(prev.t || 0) > 60 * 60 * 1000) {
+    writeFileSync(accFile, JSON.stringify({ t: new Date().toISOString(), email, name }, null, 1), { mode: 0o600 });
+  }
+  const logFile = join(DATA, 'account_log.jsonl');
+  let last = null;
+  try { last = JSON.parse(readFileSync(logFile, 'utf-8').trim().split('\n').at(-1)); } catch {}
+  if (last?.email !== email) {
+    appendFileSync(logFile, JSON.stringify({ t: new Date().toISOString(), email }) + '\n', { mode: 0o600 });
+    if (last?.email) log('troca de conta do Antigravity detectada');
+  }
+  return email;
 }
 
 // Notificação do sistema quando a cota de um grupo cai a 25% / 10%.
