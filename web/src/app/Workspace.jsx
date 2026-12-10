@@ -183,6 +183,8 @@ function Usage({ ws, members, me, isAdmin }) {
   const [label, setLabel] = useState('');
   const [newKey, setNewKey] = useState('');
   const [newGroupKey, setNewGroupKey] = useState('');
+  const [groupKeyErr, setGroupKeyErr] = useState('');
+  const [groupCopied, setGroupCopied] = useState(false);
   const [busyKey, setBusyKey] = useState(false);
   const [busyGroupKey, setBusyGroupKey] = useState(false);
 
@@ -274,28 +276,35 @@ function Usage({ ws, members, me, isAdmin }) {
     await load();
   }
 
+  const buildGroupPrompt = (key) => {
+    if (!key) return '';
+    return locale().startsWith('pt')
+      ? `Instale o plugin QuotaGuard deste repositório e conecte automaticamente ao meu grupo usando a chave ${key}:\nhttps://github.com/alexrocha161010/quotaguard\nRode: npx -y github:alexrocha161010/quotaguard --key ${key}`
+      : `Install the QuotaGuard plugin from this repository and automatically connect it to my group using key ${key}:\nhttps://github.com/alexrocha161010/quotaguard\nRun: npx -y github:alexrocha161010/quotaguard --key ${key}`;
+  };
+
   async function createGroupKey() {
-    setBusyGroupKey(true); setError(''); setNewGroupKey('');
+    setBusyGroupKey(true); setGroupKeyErr(''); setNewGroupKey(''); setGroupCopied(false);
     const { data, error } = await supabase.rpc('qv_create_group_token', { p_workspace_id: ws.id, p_label: null });
     setBusyGroupKey(false);
-    if (error) return setError(errText(error));
-    setNewGroupKey(data || '');
+    if (error) return setGroupKeyErr(errText(error));
+    const key = data || '';
+    setNewGroupKey(key);
+    try {
+      await navigator.clipboard.writeText(buildGroupPrompt(key));
+      setGroupCopied(true);
+    } catch {}
     await load();
   }
 
   async function revokeGroupKey(id) {
-    setError('');
+    setGroupKeyErr('');
     const { error } = await supabase.rpc('qv_revoke_group_token', { p_token_id: id });
-    if (error) return setError(errText(error));
+    if (error) return setGroupKeyErr(errText(error));
     await load();
   }
 
-  const groupPrompt = useMemo(() => {
-    if (!newGroupKey) return '';
-    return locale().startsWith('pt')
-      ? `Instale o plugin QuotaGuard deste repositório e conecte automaticamente ao meu grupo usando a chave ${newGroupKey}:\nhttps://github.com/alexrocha161010/quotaguard\nRode: npx -y github:alexrocha161010/quotaguard --key ${newGroupKey}`
-      : `Install the QuotaGuard plugin from this repository and automatically connect it to my group using key ${newGroupKey}:\nhttps://github.com/alexrocha161010/quotaguard\nRun: npx -y github:alexrocha161010/quotaguard --key ${newGroupKey}`;
-  }, [newGroupKey]);
+  const groupPrompt = useMemo(() => buildGroupPrompt(newGroupKey), [newGroupKey]);
 
   const maxMemberTok = stats.memberRows[0]?.[1].total || 1;
   const maxModelTok = stats.modelRows[0]?.[1] || 1;
@@ -440,9 +449,14 @@ function Usage({ ws, members, me, isAdmin }) {
             </button>
           </div>
 
+          <ErrorBox error={groupKeyErr} />
+
           {newGroupKey && (
             <div className="stack">
-              <small className="muted">{t('us_group_key_prompt_once')}</small>
+              <small className="muted">
+                {t('us_group_key_prompt_once')}{' '}
+                {groupCopied && <span className="saved"><Icon name="check" size={14} />{t('copied')}</span>}
+              </small>
               <div className="keybox big">
                 <code style={{ whiteSpace: 'pre-wrap' }}>{groupPrompt}</code>
                 <CopyButton text={groupPrompt} className="btn btn-sm btn-primary" />
