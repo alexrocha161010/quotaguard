@@ -290,6 +290,13 @@ function Usage({ ws, members, me, isAdmin }) {
     await load();
   }
 
+  const groupPrompt = useMemo(() => {
+    if (!newGroupKey) return '';
+    return locale().startsWith('pt')
+      ? `Instale o plugin QuotaGuard deste repositório e conecte automaticamente ao meu grupo usando a chave ${newGroupKey}:\nhttps://github.com/alexrocha161010/quotaguard\nRode: npx -y github:alexrocha161010/quotaguard --key ${newGroupKey}`
+      : `Install the QuotaGuard plugin from this repository and automatically connect it to my group using key ${newGroupKey}:\nhttps://github.com/alexrocha161010/quotaguard\nRun: npx -y github:alexrocha161010/quotaguard --key ${newGroupKey}`;
+  }, [newGroupKey]);
+
   const maxMemberTok = stats.memberRows[0]?.[1].total || 1;
   const maxModelTok = stats.modelRows[0]?.[1] || 1;
 
@@ -419,21 +426,21 @@ function Usage({ ws, members, me, isAdmin }) {
               <p className="muted small">{t('us_group_key_hint')}</p>
             </div>
             <button type="button" className="btn btn-primary" onClick={createGroupKey} disabled={busyGroupKey}>
-              <Icon name="key" size={16} />{t('us_group_key_create')}
+              <Icon name="sparkle" size={16} />{t('us_group_key_create')}
             </button>
           </div>
 
           {newGroupKey && (
             <div className="stack">
-              <small className="muted">{t('us_key_once')}</small>
+              <small className="muted">{t('us_group_key_prompt_once')}</small>
               <div className="keybox big">
+                <code style={{ whiteSpace: 'pre-wrap' }}>{groupPrompt}</code>
+                <CopyButton text={groupPrompt} className="btn btn-sm btn-primary" />
+              </div>
+              <small className="muted">{t('us_group_key_raw')}</small>
+              <div className="keybox">
                 <code>{newGroupKey}</code>
                 <CopyButton text={newGroupKey} className="btn btn-sm btn-primary" />
-              </div>
-              <small className="muted">{t('us_group_key_cmd')}</small>
-              <div className="keybox">
-                <code>{`npx -y github:alexrocha161010/quotaguard --key ${newGroupKey}`}</code>
-                <CopyButton text={`npx -y github:alexrocha161010/quotaguard --key ${newGroupKey}`} className="btn btn-sm btn-primary" />
               </div>
             </div>
           )}
