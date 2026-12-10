@@ -5,7 +5,7 @@ import { useGroups, seatSplit, currentMonthKey, shiftMonthKey, fmtMonthKey } fro
 import { GroupFields, groupParams } from './Home.jsx';
 import { JoinRequests } from './Market.jsx';
 import {
-  ErrorBox, CopyButton, fmtDate, fmtMoney,
+  ErrorBox, CopyButton, fmtDate, fmtMoney, timeAgo,
   Icon, Avatar, GroupIcon, GroupStatusPill, Modal, Dropdown,
 } from './ui.jsx';
 
@@ -44,7 +44,7 @@ export default function Workspace({ id, tab, userId }) {
   if (missing) { location.hash = '#/'; return null; }
   if (!ws) return <div className="muted">{t('loading')}</div>;
 
-  const tabs = [['overview', 'chart'], ['billing', 'wallet'], ['members', 'users'], ...(isAdmin ? [['settings', 'settings']] : [])];
+  const tabs = [['overview', 'chart'], ['usage', 'activity'], ['billing', 'wallet'], ['members', 'users'], ...(isAdmin ? [['settings', 'settings']] : [])];
   const cur = tabs.some(([k]) => k === tab) ? tab : 'overview';
   const used = members.length + invites.length;
   const free = Math.max(0, ws.max_members - used);
@@ -76,6 +76,7 @@ export default function Workspace({ id, tab, userId }) {
       </nav>
 
       {cur === 'overview' && <Overview ws={ws} members={members} used={used} free={free} isAdmin={isAdmin} onInvite={() => setInviting(true)} />}
+      {cur === 'usage' && <Usage ws={ws} members={members} me={me} isAdmin={isAdmin} />}
       {cur === 'billing' && <Billing ws={ws} members={members} me={me} isAdmin={isAdmin} />}
       {cur === 'members' && <Members ws={ws} members={members} invites={invites} me={me} role={role}
         reload={reloadAll} onInvite={() => setInviting(true)} />}
@@ -154,6 +155,285 @@ function Overview({ ws, members, used, free, isAdmin, onInvite }) {
             <button className="btn btn-ghost full" onClick={onInvite}><Icon name="plus" size={16} />{t('invite_member')}</button>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ uso & cota (QuotaGuard)
+
+const fmtTok = (n) => {
+  const v = Number(n) || 0;
+  if (v >= 1e9) return (v / 1e9).toFixed(1) + 'B';
+  if (v >= 1e6) return (v / 1e6).toFixed(1) + 'M';
+  if (v >= 1e3) return (v / 1e3).toFixed(1) + 'k';
+  return String(v);
+};
+
+const quotaTone = (pct) => (pct > 40 ? 'ok' : pct > 15 ? 'warn' : 'bad');
+
+function Usage({ ws, members, me, isAdmin }) {
+  const [days, setDays] = useState(30);
+  const [usage, setUsage] = useState([]);
+  const [quotas, setQuotas] = useState([]);
+  const [tokens, setTokens] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [label, setLabel] = useState('');
+  const [newKey, setNewKey] = useState('');
+  const [busyKey, setBusyKey] = useState(false);
+
+  const memberIds = useMemo(() => members.map((m) => m.id), [members]);
+  const memberMap = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const [uRes, qRes, tRes] = await Promise.all([
+      supabase.rpc('qv_usage_daily', { p_workspace_id: ws.id, p_days: days, p_tz: tz }),
+      supabase.rpc('qv_quota_latest', { p_workspace_id: ws.id }),
+      memberIds.length
+        ? supabase.from('member_tokens')
+            .select('id, member_id, label, token_prefix, created_at, last_used_at, revoked_at')
+            .in('member_id', memberIds)
+            .order('created_at', { ascending: false })
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    setLoading(false);
+    const err = uRes.error || qRes.error || tRes.error;
+    if (err) setError(errText(err));
+    setUsage(uRes.data || []);
+    setQuotas(qRes.data || []);
+    setTokens(tRes.data || []);
+  }, [ws.id, days, memberIds]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const stats = useMemo(() => {
+    let total = 0, uncached = 0, calls = 0;
+    const byMember = new Map();
+    const byModel = new Map();
+    for (const r of usage) {
+      const inp = Number(r.input_tokens) || 0;
+      const out = Number(r.output_tokens) || 0;
+      const cache = Number(r.cache_tokens) || 0;
+      const c = Number(r.calls) || 0;
+      const sum = inp + out + cache;
+      total += sum; uncached += inp + out; calls += c;
+      const m = byMember.get(r.member_id) || { total: 0, uncached: 0, calls: 0 };
+      m.total += sum; m.uncached += inp + out; m.calls += c;
+      byMember.set(r.member_id, m);
+      byModel.set(r.model, (byModel.get(r.model) || 0) + sum);
+    }
+    const memberRows = [...byMember.entries()].sort((a, b) => b[1].total - a[1].total);
+    const modelRows = [...byModel.entries()].sort((a, b) => b[1] - a[1]);
+    return { total, uncached, calls, memberRows, modelRows };
+  }, [usage]);
+
+  const quotaByMember = useMemo(() => {
+    const map = new Map();
+    for (const q of quotas) {
+      const list = map.get(q.member_id) || [];
+      list.push(q);
+      map.set(q.member_id, list);
+    }
+    return map;
+  }, [quotas]);
+
+  const lowestQuota = useMemo(() => {
+    if (!quotas.length) return null;
+    return Math.min(...quotas.map((q) => Number(q.remaining_pct) || 0));
+  }, [quotas]);
+
+  async function createKey(e) {
+    e.preventDefault();
+    setBusyKey(true); setError(''); setNewKey('');
+    const { data, error } = await supabase.rpc('qv_create_token', { p_workspace_id: ws.id, p_label: label.trim() || null });
+    setBusyKey(false);
+    if (error) return setError(errText(error));
+    setNewKey(data || '');
+    setLabel('');
+    await load();
+  }
+
+  async function revokeKey(id) {
+    setError('');
+    const { error } = await supabase.rpc('qv_revoke_token', { p_token_id: id });
+    if (error) return setError(errText(error));
+    await load();
+  }
+
+  const maxMemberTok = stats.memberRows[0]?.[1].total || 1;
+  const maxModelTok = stats.modelRows[0]?.[1] || 1;
+
+  return (
+    <div className="stack">
+      <div className="toolbar">
+        <div className="month-nav">
+          {[7, 30, 90].map((d) => (
+            <button key={d} type="button" className={'btn btn-sm ' + (days === d ? 'btn-primary' : 'btn-ghost')} onClick={() => setDays(d)}>
+              {t('us_days', { d })}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={load} disabled={loading}>
+          <Icon name="refresh" size={15} />{t('us_refresh')}
+        </button>
+      </div>
+
+      <ErrorBox error={error} />
+
+      <div className="kpis">
+        <Kpi icon="zap" tone="teal" label={t('us_total_tokens')} value={fmtTok(stats.total)} />
+        <Kpi icon="cpu" tone="indigo" label={t('us_uncached')} value={fmtTok(stats.uncached)} />
+        <Kpi icon="activity" tone="violet" label={t('us_calls')} value={stats.calls.toLocaleString(locale())} />
+        <Kpi icon="gauge" tone={lowestQuota == null ? 'slate' : quotaTone(lowestQuota)} label={t('us_quota_low')} value={lowestQuota != null ? `${Math.round(lowestQuota)}%` : '—'} />
+      </div>
+
+      <div className="card stack">
+        <div className="card-head">
+          <h3>{t('us_quota_title')}</h3>
+        </div>
+        {quotas.length === 0 ? (
+          <p className="muted small">{t('us_quota_empty')}</p>
+        ) : (
+          <div className="pool">
+            {[...quotaByMember.entries()].map(([mid, list]) => {
+              const m = memberMap.get(mid);
+              const latest = list.reduce((a, b) => (a.captured_at > b.captured_at ? a : b));
+              return (
+                <div className="pool-row" key={mid}>
+                  <Avatar name={m?.display_name || '?'} size={36} />
+                  <div className="pool-main">
+                    <div className="pool-top">
+                      <b>{m?.display_name || '—'}</b>
+                      <span className="muted small">{t('us_updated', { d: timeAgo(latest.captured_at) })}</span>
+                    </div>
+                    <div className="split-2">
+                      {list.sort((a, b) => a.window_kind.localeCompare(b.window_kind)).map((q) => {
+                        const pct = Math.round(Number(q.remaining_pct) || 0);
+                        const tone = quotaTone(pct);
+                        return (
+                          <div className="qbar" key={q.window_kind}>
+                            <div className="qbar-top">
+                              <span>{q.window_kind === '5h' ? t('us_win_5h') : t('us_win_weekly')}</span>
+                              <b className={tone}>{pct}%</b>
+                            </div>
+                            <div className={'meter ' + tone}><i style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} /></div>
+                            {q.resets_at && <span className="muted small">{t('us_resets', { d: fmtDate(q.resets_at) })}</span>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="split-2">
+        <div className="card stack">
+          <h3>{t('us_by_member')}</h3>
+          {stats.memberRows.length === 0 ? (
+            <p className="muted small">{t('us_no_data')}</p>
+          ) : (
+            <div className="pool">
+              {stats.memberRows.map(([mid, v]) => {
+                const m = memberMap.get(mid);
+                const w = Math.round((v.total / maxMemberTok) * 100);
+                return (
+                  <div className="pool-row" key={mid}>
+                    <Avatar name={m?.display_name || '?'} size={34} />
+                    <div className="pool-main">
+                      <div className="pool-top">
+                        <b>{m?.display_name || '—'}</b>
+                        <span className="num">{fmtTok(v.total)} · <span className="muted small">{v.calls}</span></span>
+                      </div>
+                      <div className="meter thin brand"><i style={{ width: `${w}%` }} /></div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="card stack">
+          <h3>{t('us_by_model')}</h3>
+          {stats.modelRows.length === 0 ? (
+            <p className="muted small">{t('us_no_data')}</p>
+          ) : (
+            <div className="models">
+              {stats.modelRows.map(([model, v]) => {
+                const pct = stats.total ? Math.round((v / stats.total) * 100) : 0;
+                const w = Math.round((v / maxModelTok) * 100);
+                return (
+                  <div className="model-row" key={model}>
+                    <div className="model-top">
+                      <span>{model}</span>
+                      <b>{fmtTok(v)} ({pct}%)</b>
+                    </div>
+                    <div className="meter thin brand"><i style={{ width: `${w}%` }} /></div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="card stack">
+        <div>
+          <h3>{t('us_keys_title')}</h3>
+          <p className="muted small">{t('us_keys_hint')}</p>
+        </div>
+
+        <form className="key-form" onSubmit={createKey}>
+          <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder={t('us_key_label_ph')} />
+          <button className="btn btn-primary" disabled={busyKey}><Icon name="key" size={16} />{t('us_key_create')}</button>
+        </form>
+
+        {newKey && (
+          <div className="stack">
+            <small className="muted">{t('us_key_once')}</small>
+            <div className="keybox big">
+              <code>{newKey}</code>
+              <CopyButton text={newKey} className="btn btn-sm btn-primary" />
+            </div>
+          </div>
+        )}
+
+        {tokens.length > 0 && (
+          <div className="keys">
+            {tokens.map((tk) => {
+              const owner = memberMap.get(tk.member_id);
+              const canRevoke = !tk.revoked_at && (isAdmin || tk.member_id === me?.id);
+              return (
+                <div className={'key-row' + (tk.revoked_at ? ' dim' : '')} key={tk.id}>
+                  <Icon name="key" size={18} />
+                  <div className="key-main">
+                    <b>{tk.label || tk.token_prefix} {owner && <span className="muted small">· {owner.display_name}</span>}</b>
+                    <small className="muted mono">
+                      {tk.token_prefix}… · {tk.revoked_at
+                        ? t('us_key_revoked')
+                        : tk.last_used_at
+                          ? t('us_key_last_used', { d: timeAgo(tk.last_used_at) })
+                          : t('us_key_never_used')}
+                    </small>
+                  </div>
+                  {canRevoke && (
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => revokeKey(tk.id)}>
+                      <Icon name="trash" size={15} />{t('us_key_revoke')}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
